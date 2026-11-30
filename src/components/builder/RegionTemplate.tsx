@@ -512,40 +512,42 @@ function MasNotasEdmTemplate({ region }: { region: Region }) {
   const spec = TEMPLATE_SPECS["mas-notas-edm"];
   const leftSlots = spec.slots.slice(0, 9);
   const rightSlots = spec.slots.slice(9);
-  const [autoBlocks, setAutoBlocks] = useState<ArticleBlock[]>([]);
+  const setSlotBlock = useLayoutStore((s) => s.setSlotBlock);
+  const clearSlot = useLayoutStore((s) => s.clearSlot);
   const [loadingAuto, setLoadingAuto] = useState(false);
+  const didAutoFillRef = useRef<string | null>(null);
+
+  const fillAutoEdm = async (signal?: AbortSignal) => {
+    setLoadingAuto(true);
+    try {
+      const res = await edmArticles.fetchPage("", null, rightSlots.length, signal);
+      res.items.slice(0, rightSlots.length).forEach((item, i) => {
+        setSlotBlock(region.id, 9 + i, {
+          type: "article",
+          articleId: item.id,
+          snapshot: item.snapshot,
+        });
+      });
+    } catch {
+      // Ignora abort o error de red puntual
+    } finally {
+      setLoadingAuto(false);
+    }
+  };
 
   useEffect(() => {
-    const controller = new AbortController();
-    edmArticles
-      .fetchPage("", null, 8, controller.signal)
-      .then((res) => {
-        const blocks: ArticleBlock[] = res.items.slice(0, 8).map((item) => ({
-          type: "article",
-          articleId: item.id,
-          snapshot: item.snapshot,
-        }));
-        setAutoBlocks(blocks);
-      })
-      .catch(() => {});
+    const allRightEmpty = rightSlots.every((_, i) => !region.blocks[9 + i]);
+    if (allRightEmpty && didAutoFillRef.current !== region.id) {
+      didAutoFillRef.current = region.id;
+      const controller = new AbortController();
+      fillAutoEdm(controller.signal);
+      return () => controller.abort();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [region.id]);
 
-    return () => controller.abort();
-  }, []);
-
-  const loadAutoEdm = () => {
-    setLoadingAuto(true);
-    edmArticles
-      .fetchPage("", null, 8)
-      .then((res) => {
-        const blocks: ArticleBlock[] = res.items.slice(0, 8).map((item) => ({
-          type: "article",
-          articleId: item.id,
-          snapshot: item.snapshot,
-        }));
-        setAutoBlocks(blocks);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingAuto(false));
+  const handleClearRight = () => {
+    rightSlots.forEach((_, i) => clearSlot(region.id, 9 + i));
   };
 
   return (
@@ -561,7 +563,7 @@ function MasNotasEdmTemplate({ region }: { region: Region }) {
             slotIndex={i}
             variant={slot.variant}
             gridArea=""
-            block={region.blocks[i]}
+            block={region.blocks[i] ?? null}
           />
         ))}
       </div>
@@ -575,16 +577,20 @@ function MasNotasEdmTemplate({ region }: { region: Region }) {
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/75">
-              Auto · 8
-            </span>
             <button
               type="button"
-              onClick={loadAutoEdm}
-              disabled={loadingAuto}
-              className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-white/20"
+              onClick={handleClearRight}
+              className="cursor-pointer rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-white/80 hover:bg-white/15"
             >
-              {loadingAuto ? "..." : "Actualizar"}
+              Vaciar
+            </button>
+            <button
+              type="button"
+              onClick={() => fillAutoEdm()}
+              disabled={loadingAuto}
+              className="cursor-pointer rounded-full border border-white/15 bg-[#e23b1a] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
+            >
+              {loadingAuto ? "..." : `↻ Traer Últimas ${rightSlots.length}`}
             </button>
           </div>
         </div>
@@ -592,9 +598,6 @@ function MasNotasEdmTemplate({ region }: { region: Region }) {
         <div className="flex flex-1 flex-col justify-between gap-2">
           {rightSlots.map((slot, i) => {
             const slotIndex = 9 + i;
-            const manualBlock = region.blocks[slotIndex] ?? null;
-            const previewAuto = !manualBlock ? autoBlocks[i] ?? null : null;
-
             return (
               <div key={slotIndex} className="relative flex-1">
                 <SlotCell
@@ -602,13 +605,8 @@ function MasNotasEdmTemplate({ region }: { region: Region }) {
                   slotIndex={slotIndex}
                   variant={slot.variant}
                   gridArea=""
-                  block={manualBlock ?? previewAuto}
+                  block={region.blocks[slotIndex] ?? null}
                 />
-                {!manualBlock && previewAuto && (
-                  <span className="pointer-events-none absolute right-2 bottom-1.5 z-[3] rounded-full bg-black/75 px-2 py-0.5 text-[9.5px] font-semibold text-white">
-                    Auto #{i + 1}
-                  </span>
-                )}
               </div>
             );
           })}
@@ -645,40 +643,44 @@ function EdmHorizontalTemplate({ region }: { region: Region }) {
 function EdmCarruselTemplate({ region }: { region: Region }) {
   const spec = TEMPLATE_SPECS["edm-carrusel"];
   const carouselRef = useRef<HTMLDivElement>(null);
-  const [autoBlocks, setAutoBlocks] = useState<ArticleBlock[]>([]);
+  const setSlotBlock = useLayoutStore((s) => s.setSlotBlock);
+  const clearSlot = useLayoutStore((s) => s.clearSlot);
   const [loadingAuto, setLoadingAuto] = useState(false);
+  const didAutoFillRef = useRef<string | null>(null);
+
+  const totalSlots = spec.slots.length;
+
+  const fillAutoEdm = async (signal?: AbortSignal) => {
+    setLoadingAuto(true);
+    try {
+      const res = await edmArticles.fetchPage("", null, totalSlots, signal);
+      res.items.slice(0, totalSlots).forEach((item, i) => {
+        setSlotBlock(region.id, i, {
+          type: "article",
+          articleId: item.id,
+          snapshot: item.snapshot,
+        });
+      });
+    } catch {
+      // Ignora abort o error de red puntual
+    } finally {
+      setLoadingAuto(false);
+    }
+  };
 
   useEffect(() => {
-    const controller = new AbortController();
-    edmArticles
-      .fetchPage("", null, 7, controller.signal)
-      .then((res) => {
-        const blocks: ArticleBlock[] = res.items.slice(0, 7).map((item) => ({
-          type: "article",
-          articleId: item.id,
-          snapshot: item.snapshot,
-        }));
-        setAutoBlocks(blocks);
-      })
-      .catch(() => {});
+    const allEmpty = spec.slots.every((_, i) => !region.blocks[i]);
+    if (allEmpty && didAutoFillRef.current !== region.id) {
+      didAutoFillRef.current = region.id;
+      const controller = new AbortController();
+      fillAutoEdm(controller.signal);
+      return () => controller.abort();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [region.id]);
 
-    return () => controller.abort();
-  }, []);
-
-  const loadAutoEdm = () => {
-    setLoadingAuto(true);
-    edmArticles
-      .fetchPage("", null, 7)
-      .then((res) => {
-        const blocks: ArticleBlock[] = res.items.slice(0, 7).map((item) => ({
-          type: "article",
-          articleId: item.id,
-          snapshot: item.snapshot,
-        }));
-        setAutoBlocks(blocks);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingAuto(false));
+  const handleClearAll = () => {
+    spec.slots.forEach((_, i) => clearSlot(region.id, i));
   };
 
   const scrollLeft = () => {
@@ -698,23 +700,30 @@ function EdmCarruselTemplate({ region }: { region: Region }) {
             [ÚLTIMOS ARTÍCULOS]
           </span>
           <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] text-white/75">
-            Automático · últimas 7
+            {totalSlots} notas (editable)
           </span>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={loadAutoEdm}
-            disabled={loadingAuto}
-            className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white hover:bg-white/20"
+            onClick={handleClearAll}
+            className="cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80 hover:bg-white/15"
           >
-            {loadingAuto ? "Cargando..." : "Actualizar"}
+            Vaciar
+          </button>
+          <button
+            type="button"
+            onClick={() => fillAutoEdm()}
+            disabled={loadingAuto}
+            className="cursor-pointer rounded-full border border-white/15 bg-[#e23b1a] px-3 py-1 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+          >
+            {loadingAuto ? "Cargando..." : `↻ Traer Últimas ${totalSlots}`}
           </button>
           <button
             type="button"
             onClick={scrollLeft}
             aria-label="Anterior"
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#e23b1a] text-sm font-bold text-white"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#e23b1a] text-sm font-bold text-white"
           >
             ‹
           </button>
@@ -722,7 +731,7 @@ function EdmCarruselTemplate({ region }: { region: Region }) {
             type="button"
             onClick={scrollRight}
             aria-label="Siguiente"
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#e23b1a] text-sm font-bold text-white"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#e23b1a] text-sm font-bold text-white"
           >
             ›
           </button>
@@ -731,29 +740,19 @@ function EdmCarruselTemplate({ region }: { region: Region }) {
 
       <div
         ref={carouselRef}
-        className="flex gap-3 overflow-x-auto pb-2 scroll-smooth"
+        className="edm-carousel-scroll flex gap-3 overflow-x-auto pb-3 scroll-smooth"
       >
-        {spec.slots.map((slot, i) => {
-          const manualBlock = region.blocks[i] ?? null;
-          const previewAuto = !manualBlock ? autoBlocks[i] ?? null : null;
-
-          return (
-            <div key={i} className="relative min-w-[235px] max-w-[250px] shrink-0">
-              <SlotCell
-                regionId={region.id}
-                slotIndex={i}
-                variant={slot.variant}
-                gridArea=""
-                block={manualBlock ?? previewAuto}
-              />
-              {!manualBlock && previewAuto && (
-                <span className="pointer-events-none absolute left-2 top-2 z-[3] rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white">
-                  Auto #{i + 1}
-                </span>
-              )}
-            </div>
-          );
-        })}
+        {spec.slots.map((slot, i) => (
+          <div key={i} className="relative min-w-[235px] max-w-[250px] shrink-0">
+            <SlotCell
+              regionId={region.id}
+              slotIndex={i}
+              variant={slot.variant}
+              gridArea=""
+              block={region.blocks[i] ?? null}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -913,12 +912,17 @@ function SlotCell({ regionId, slotIndex, variant, gridArea, block, fullSize, onR
 
   const isDropTarget = isOver && !isSourceOfActiveSlot;
   const looksEmpty = !block || (isBannerMobileTarget && block.type === "banner" && !block.imageUrlMobile);
+  const isEdmDarkCard = variant === "nota-edm" || variant === "nota-edm-vertical";
 
   const stateClass = isDropTarget || isArmedTarget
-    ? "border-2 border-accent-primary bg-accent-light ring-2 ring-accent-primary/40"
+    ? `${isEdmDarkCard ? "rounded-xl" : ""} border-2 border-accent-primary bg-accent-light ring-2 ring-accent-primary/40`
     : looksEmpty
-      ? "border-2 border-dashed border-surface-inset bg-surface-base"
-      : "border border-surface-inset";
+      ? isEdmDarkCard
+        ? "rounded-xl border-2 border-dashed border-neutral-600 bg-white/[0.03]"
+        : "border-2 border-dashed border-surface-inset bg-surface-base"
+      : isEdmDarkCard
+        ? "rounded-xl border border-neutral-700 bg-[#19191d]"
+        : "border border-surface-inset";
 
   const sizeClass = fullSize ? "h-full w-full" : minHeightClassFor(variant);
 

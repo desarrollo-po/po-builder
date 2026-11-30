@@ -290,3 +290,33 @@ button:disabled {
   font-weight: 500 !important;
   font-style: normal;
 }
+
+/* Scrollbar estilizada para el Carrusel EDM en el editor */
+.edm-carousel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #e23b1a rgba(255, 255, 255, 0.08);
+}
+
+.edm-carousel-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.edm-carousel-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+}
+
+.edm-carousel-scroll::-webkit-scrollbar-thumb {
+  background: #e23b1a;
+  border-radius: 9999px;
+}
+
+.edm-carousel-scroll::-webkit-scrollbar-thumb:hover {
+  background: #ff4d2a;
+}
+
+.edm-carousel-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
