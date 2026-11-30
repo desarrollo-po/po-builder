@@ -164,10 +164,10 @@ function InstagramReelsRender({ region }: { region: Region }) {
     <section data-region-template={region.template} className="w-full">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-base font-extrabold uppercase tracking-wider text-neutral-900">
-          Reels · @prensaobrera
+          Instagram · @prensaobrera
         </h2>
         <a
-          href="https://www.instagram.com/prensaobrera/reels/"
+          href="https://www.instagram.com/prensaobrera/"
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs font-semibold text-[#9C0015] hover:underline"

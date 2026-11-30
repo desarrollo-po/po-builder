@@ -7,6 +7,7 @@ import { edmArticles } from "../../sources/edm-articles";
 import {
   fetchLatestYoutubeVideos,
   fetchLatestInstagramReels,
+  resolveInstagramPostFromUrl,
 } from "../../sources/multimedia-feed";
 import {
   TEMPLATE_SPECS,
@@ -17,6 +18,7 @@ import {
   type BannerBlock,
   type CodeBlock,
   type Block,
+  type MultimediaBlock,
   type Region,
   type SlotVariant,
 } from "../../types/layout";
@@ -24,6 +26,7 @@ import logoEdm from "../../assets/logo-edm.svg";
 import {
   MainLeftArticle,
   MainRightArticle,
+  MultimediaReelCard,
   NotaEDM,
   NotaEDMVertical,
   NotaPrincipal,
@@ -54,6 +57,11 @@ const DEFAULT_SLOT_MOBILE_CLASSES = "@max-md:[grid-area:auto]!";
 
 function extractYoutubeId(url: string): string | null {
   const match = url.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
+  return match ? match[1] : null;
+}
+
+function extractInstagramShortcode(url: string): string | null {
+  const match = url.match(/instagram\.com\/(?:[^/]+\/)?(?:reel|reels|p|tv)\/([a-zA-Z0-9_-]+)/);
   return match ? match[1] : null;
 }
 
@@ -232,18 +240,19 @@ export default function RegionTemplate({ region }: Props) {
   if (region.template === "multimedia-youtube") {
     return <YoutubeCarouselTemplate region={region} />;
   }
+  if (region.template === "multimedia-reels") {
+    return <InstagramReelsTemplate region={region} />;
+  }
 
   const spec = TEMPLATE_SPECS[region.template];
   const breakpoint = TEMPLATE_MOBILE_BREAKPOINT[region.template];
   const gridClasses = breakpoint ? GRID_MOBILE_CLASSES[breakpoint] : DEFAULT_GRID_MOBILE_CLASSES;
   const slotClasses = breakpoint ? SLOT_MOBILE_CLASSES[breakpoint] : DEFAULT_SLOT_MOBILE_CLASSES;
 
-  const isReelsRegion = region.template === "multimedia-reels";
   const isVideoDestacado = region.template === "video-destacado";
 
   return (
     <div>
-      {isReelsRegion && <AutoMultimediaBar region={region} />}
       {isVideoDestacado && <VideoDestacadoControls region={region} />}
       <div
         className={`grid min-h-[120px] gap-2.5 ${gridClasses}`}
@@ -262,6 +271,49 @@ export default function RegionTemplate({ region }: Props) {
             gridArea={slot.gridArea}
             block={region.blocks[slotIndex]}
             gridAreaResetClass={slotClasses}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function InstagramReelsTemplate({ region }: { region: Region }) {
+  const spec = TEMPLATE_SPECS["multimedia-reels"];
+  const clearSlot = useLayoutStore((s) => s.clearSlot);
+
+  const handleClearAll = () => {
+    spec.slots.forEach((_, idx) => {
+      clearSlot(region.id, idx);
+    });
+  };
+
+  return (
+    <div>
+      <AutoMultimediaBar region={region} onClearAll={handleClearAll} />
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-base font-extrabold uppercase tracking-wider text-neutral-900">
+          Instagram · @prensaobrera
+        </h2>
+        <a
+          href="https://www.instagram.com/prensaobrera/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-semibold text-[#9C0015] hover:underline"
+        >
+          Ver más en Instagram →
+        </a>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {spec.slots.map((slot, slotIndex) => (
+          <SlotCell
+            key={slotIndex}
+            regionId={region.id}
+            slotIndex={slotIndex}
+            variant={slot.variant}
+            gridArea=""
+            block={region.blocks[slotIndex] ?? null}
+            gridAreaResetClass=""
           />
         ))}
       </div>
@@ -382,11 +434,17 @@ function YoutubeCarouselTemplate({ region }: { region: Region }) {
   );
 }
 
-function AutoMultimediaBar({ region }: { region: Region }) {
+function AutoMultimediaBar({
+  region,
+  onClearAll,
+}: {
+  region: Region;
+  onClearAll?: () => void;
+}) {
   const setSlotBlock = useLayoutStore((s) => s.setSlotBlock);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const didAutoSyncRef = useRef<string | null>(null);
+  const didAutoSyncRef = useRef(false);
 
   const isYoutube = region.template === "multimedia-youtube";
   const isEmpty = region.blocks.every((b) => b === null);
@@ -403,7 +461,7 @@ function AutoMultimediaBar({ region }: { region: Region }) {
         setError(
           isYoutube
             ? "No se encontraron videos recientes en el canal."
-            : "Falta configurar VITE_PO_INSTAGRAM_FEED_URL con el token de Meta o feed JSON.",
+            : "No se encontraron publicaciones recientes en Instagram.",
         );
         return;
       }
@@ -419,29 +477,45 @@ function AutoMultimediaBar({ region }: { region: Region }) {
   };
 
   useEffect(() => {
-    if (isEmpty && didAutoSyncRef.current !== region.id) {
-      didAutoSyncRef.current = region.id;
+    if (isEmpty && !didAutoSyncRef.current) {
+      didAutoSyncRef.current = true;
       syncNow();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [region.id]);
+  }, []);
+
+  const handleClearClick = () => {
+    didAutoSyncRef.current = true;
+    onClearAll?.();
+  };
 
   return (
     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-inset bg-white px-3 py-2 text-xs">
       <div className="flex items-center gap-2">
         <span className="font-semibold text-text-primary">
-          {isYoutube ? "YouTube (@PrensaObreraCom)" : "Instagram Reels (@prensaobrera)"}
+          {isYoutube ? "YouTube (@PrensaObreraCom)" : "Instagram (@prensaobrera)"}
         </span>
         {error && <span className="text-amber-700">{error}</span>}
       </div>
-      <button
-        type="button"
-        onClick={syncNow}
-        disabled={loading}
-        className="rounded bg-[#9C0015] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
-      >
-        {loading ? "Sincronizando..." : "↻ Traer últimos automáticamente"}
-      </button>
+      <div className="flex items-center gap-2">
+        {onClearAll && (
+          <button
+            type="button"
+            onClick={handleClearClick}
+            className="cursor-pointer rounded border border-surface-inset bg-surface-base px-2.5 py-1 text-[11px] font-semibold text-text-secondary transition hover:bg-surface-accent"
+          >
+            Vaciar todos
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={syncNow}
+          disabled={loading}
+          className="cursor-pointer rounded bg-[#9C0015] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+        >
+          {loading ? "Sincronizando..." : "↻ Traer últimos automáticamente"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -913,6 +987,7 @@ function SlotCell({ regionId, slotIndex, variant, gridArea, block, fullSize, onR
   const isDropTarget = isOver && !isSourceOfActiveSlot;
   const looksEmpty = !block || (isBannerMobileTarget && block.type === "banner" && !block.imageUrlMobile);
   const isEdmDarkCard = variant === "nota-edm" || variant === "nota-edm-vertical";
+  const isFilledReelCard = !!block && variant === "multimedia-reel";
 
   const stateClass = isDropTarget || isArmedTarget
     ? `${isEdmDarkCard ? "rounded-xl" : ""} border-2 border-accent-primary bg-accent-light ring-2 ring-accent-primary/40`
@@ -920,9 +995,11 @@ function SlotCell({ regionId, slotIndex, variant, gridArea, block, fullSize, onR
       ? isEdmDarkCard
         ? "rounded-xl border-2 border-dashed border-neutral-600 bg-white/[0.03]"
         : "border-2 border-dashed border-surface-inset bg-surface-base"
-      : isEdmDarkCard
-        ? "rounded-xl border border-neutral-700 bg-[#19191d]"
-        : "border border-surface-inset";
+      : isFilledReelCard
+        ? "border-0 bg-transparent"
+        : isEdmDarkCard
+          ? "rounded-xl border border-neutral-700 bg-[#19191d]"
+          : "border border-surface-inset";
 
   const sizeClass = fullSize ? "h-full w-full" : minHeightClassFor(variant);
 
@@ -944,6 +1021,8 @@ function SlotCell({ regionId, slotIndex, variant, gridArea, block, fullSize, onR
     (variant === "video-destacado-primary" ||
       variant === "video-destacado-secondary" ||
       variant === "multimedia-youtube");
+
+  const canQuickAddInstagram = !block && variant === "multimedia-reel";
 
   return (
     <div
@@ -980,6 +1059,11 @@ function SlotCell({ regionId, slotIndex, variant, gridArea, block, fullSize, onR
               thumbnailUrl: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
             })
           }
+        />
+      )}
+      {canQuickAddInstagram && (
+        <InstagramQuickInput
+          onAddPost={(post) => setSlotBlock(regionId, slotIndex, post)}
         />
       )}
       {!block && variant === "code" && (
@@ -1021,6 +1105,67 @@ function SlotCell({ regionId, slotIndex, variant, gridArea, block, fullSize, onR
         />
       )}
     </div>
+  );
+}
+
+function InstagramQuickInput({
+  onAddPost,
+}: {
+  onAddPost: (post: MultimediaBlock) => void;
+}) {
+  const [url, setUrl] = useState("");
+  const [err, setErr] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const cleanUrl = url.trim();
+    const shortcode = extractInstagramShortcode(cleanUrl);
+    if (!shortcode) {
+      setErr(true);
+      return;
+    }
+
+    setErr(false);
+    setLoading(true);
+    try {
+      const post = await resolveInstagramPostFromUrl(cleanUrl, shortcode);
+      onAddPost(post);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="absolute inset-x-2 bottom-2 z-[2] flex flex-col gap-1.5 rounded-md border border-surface-inset bg-white/95 p-2 shadow-xs"
+    >
+      <span className="text-[10.5px] font-semibold text-text-secondary">
+        {err ? "Link de Instagram inválido:" : "Pegá un link de Instagram:"}
+      </span>
+      <div className="flex flex-col gap-1">
+        <input
+          type="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://www.instagram.com/reel/..."
+          className={`min-w-0 w-full rounded border px-2 py-1 text-xs outline-none ${
+            err ? "border-red-500" : "border-surface-inset focus:border-accent-primary"
+          }`}
+        />
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full cursor-pointer rounded bg-[#9C0015] px-2.5 py-1 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+        >
+          {loading ? "Cargando..." : "Cargar"}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -1151,7 +1296,7 @@ function EmptySlotHint({
 }) {
   return (
     <div
-      className={`flex h-full flex-col items-center justify-center gap-1 p-3 pb-16 text-center text-xs ${isOver ? "font-semibold text-accent-primary" : "font-medium text-text-tertiary"
+      className={`flex h-full flex-col items-center justify-center gap-1 p-3 pb-20 text-center text-xs ${isOver ? "font-semibold text-accent-primary" : "font-medium text-text-tertiary"
         }`}
     >
       <span>{emptyHintForVariant(variant, active)}</span>
@@ -1183,7 +1328,7 @@ function variantLabel(variant: SlotVariant): string {
     case "code":
       return "Código, nota o banner";
     case "multimedia-reel":
-      return "Instagram Reel";
+      return "Instagram";
     case "multimedia-youtube":
       return "Video YouTube";
     case "video-destacado-primary":
@@ -1241,39 +1386,42 @@ function SlotBlock({ regionId, slotIndex, variant, block, bannerPreview, onBanne
           onPreviewChange={onBannerPreviewChange}
         />
       ) : block.type === "multimedia" ? (
-        <div className="flex h-full flex-col bg-surface-accent">
-          {block.thumbnailUrl ? (
-            <img
-              src={block.thumbnailUrl}
-              alt={block.title}
-              className="h-32 w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-32 w-full items-center justify-center bg-neutral-800 text-xs text-white/70">
-              Sin miniatura
-            </div>
-          )}
-          <div className="flex flex-1 flex-col justify-between p-2.5">
-            <div>
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-accent-primary">
-                {block.platform === "instagram" ? "Instagram Reel" : "YouTube"}
-                {block.category ? ` · ${block.category}` : ""}
-              </span>
-              <p className="mt-1 line-clamp-2 text-xs font-semibold text-text-primary">
-                {block.title}
-              </p>
-              {block.publishedAt && (
-                <span className="mt-1 block text-[10px] text-text-tertiary">
-                  {new Date(block.publishedAt).toLocaleDateString("es-AR", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
+        variant === "multimedia-reel" || block.platform === "instagram" ? (
+          <MultimediaReelCard item={block} />
+        ) : (
+          <div className="flex h-full flex-col bg-surface-accent">
+            {block.thumbnailUrl ? (
+              <img
+                src={block.thumbnailUrl}
+                alt={block.title}
+                className="h-32 w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-32 w-full items-center justify-center bg-neutral-800 text-xs text-white/70">
+                Sin miniatura
+              </div>
+            )}
+            <div className="flex flex-1 flex-col justify-between p-2.5">
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-accent-primary">
+                  YouTube{block.category ? ` · ${block.category}` : ""}
                 </span>
-              )}
+                <p className="mt-1 line-clamp-2 text-xs font-semibold text-text-primary">
+                  {block.title}
+                </p>
+                {block.publishedAt && (
+                  <span className="mt-1 block text-[10px] text-text-tertiary">
+                    {new Date(block.publishedAt).toLocaleDateString("es-AR", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )
       ) : (
         <SlotCodeBody regionId={regionId} slotIndex={slotIndex} code={block} />
       )}

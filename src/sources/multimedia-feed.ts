@@ -4,14 +4,14 @@ const YOUTUBE_CHANNEL_ID =
   import.meta.env.VITE_PO_YOUTUBE_CHANNEL_ID || "UC0qUQ1gy_1APN2yvXpujXsQ";
 
 const INSTAGRAM_FEED_URL =
-  import.meta.env.VITE_PO_INSTAGRAM_FEED_URL || "";
+  import.meta.env.VITE_PO_INSTAGRAM_FEED_URL ||
+  "https://feeds.behold.so/ojUBrTC3rKkDIF4YmofA";
 
 const EDITORIAL_COLORS = ["#3d4451", "#9C0015", "#2c3e50", "#5d4e42"];
 
 export async function fetchLatestYoutubeVideos(limit = 10): Promise<MultimediaBlock[]> {
   const rssUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${YOUTUBE_CHANNEL_ID}`;
 
-  // 1. Intento principal: rss2json (devuelve exactamente los últimos 10 videos en JSON limpio)
   try {
     const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
     const res = await fetch(apiUrl);
@@ -45,7 +45,6 @@ export async function fetchLatestYoutubeVideos(limit = 10): Promise<MultimediaBl
     // Continúa al respaldo XML
   }
 
-  // 2. Respaldo: XML directo vía allorigins / get
   const backupUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(rssUrl)}`;
   const backupRes = await fetch(backupUrl);
   if (!backupRes.ok) {
@@ -84,14 +83,66 @@ export async function fetchLatestYoutubeVideos(limit = 10): Promise<MultimediaBl
   });
 }
 
+interface BeholdMediaItem {
+  media_product_type?: string;
+  media_type?: string;
+  mediaType?: string;
+  prunedCaption?: string;
+  caption?: string;
+  title?: string;
+  permalink?: string;
+  link?: string;
+  thumbnail_url?: string;
+  thumbnailUrl?: string;
+  media_url?: string;
+  mediaUrl?: string;
+  image?: string;
+  sizes?: {
+    small?: { mediaUrl?: string };
+    medium?: { mediaUrl?: string };
+    large?: { mediaUrl?: string };
+    full?: { mediaUrl?: string };
+  };
+}
+
+function getBeholdThumbnail(m: BeholdMediaItem): string {
+  return (
+    m.sizes?.large?.mediaUrl ||
+    m.sizes?.medium?.mediaUrl ||
+    m.thumbnail_url ||
+    m.thumbnailUrl ||
+    m.media_url ||
+    m.mediaUrl ||
+    m.image ||
+    ""
+  );
+}
+
+function getBeholdVideoUrl(m: BeholdMediaItem): string | undefined {
+  const isVideo =
+    m.media_type === "VIDEO" ||
+    m.mediaType === "VIDEO" ||
+    m.media_product_type === "REELS";
+  if (!isVideo) return undefined;
+  const candidate = m.mediaUrl || m.media_url || "";
+  return candidate.trim() || undefined;
+}
+
+function getBeholdTitle(m: BeholdMediaItem): string {
+  const rawCaption = m.prunedCaption || m.caption || m.title || "Publicación de Prensa Obrera";
+  return rawCaption.split("\n")[0].trim().slice(0, 95) || "Publicación de Prensa Obrera";
+}
+
 export async function fetchLatestInstagramReels(limit = 5): Promise<MultimediaBlock[]> {
-  if (!INSTAGRAM_FEED_URL) return [];
+  if (!INSTAGRAM_FEED_URL) {
+    throw new Error("Falta configurar VITE_PO_INSTAGRAM_FEED_URL en .env");
+  }
 
   const res = await fetch(INSTAGRAM_FEED_URL);
-  if (!res.ok) throw new Error("No se pudieron obtener los Reels de Instagram");
+  if (!res.ok) throw new Error("No se pudieron obtener las publicaciones de Instagram");
 
   const payload = await res.json();
-  const rawList = Array.isArray(payload.data)
+  const rawList: BeholdMediaItem[] = Array.isArray(payload.data)
     ? payload.data
     : Array.isArray(payload.posts)
       ? payload.posts
@@ -99,28 +150,118 @@ export async function fetchLatestInstagramReels(limit = 5): Promise<MultimediaBl
         ? payload
         : [];
 
-  const reels = rawList
-    .filter(
-      (m: Record<string, string>) =>
-        !m.media_product_type ||
-        m.media_product_type === "REELS" ||
-        m.media_type === "VIDEO" ||
-        m.mediaType === "VIDEO",
-    )
-    .slice(0, limit);
+  return rawList.slice(0, limit).map((m) => ({
+    type: "multimedia",
+    platform: "instagram",
+    url: m.permalink || m.link || "https://www.instagram.com/prensaobrera/",
+    videoUrl: getBeholdVideoUrl(m),
+    title: getBeholdTitle(m),
+    category: "INSTAGRAM",
+    thumbnailUrl: getBeholdThumbnail(m),
+  }));
+}
 
-  return reels.map((m: Record<string, string>) => {
-    const rawCaption = m.caption || m.title || "Reel de Prensa Obrera";
-    const cleanTitle = rawCaption.split("\n")[0].slice(0, 95);
+function decodeHtmlEntities(str: string): string {
+  const txt = document.createElement("textarea");
+  txt.innerHTML = str;
+  return txt.value;
+}
 
-    return {
-      type: "multimedia",
-      platform: "instagram",
-      url: m.permalink || m.link || "https://www.instagram.com/prensaobrera/reels/",
-      title: cleanTitle,
-      category: "REEL",
-      thumbnailUrl:
-        m.thumbnail_url || m.thumbnailUrl || m.media_url || m.mediaUrl || m.image || "",
-    };
-  });
+export async function resolveInstagramPostFromUrl(
+  rawUrl: string,
+  shortcode: string,
+): Promise<MultimediaBlock> {
+  const cleanUrl = rawUrl.trim();
+  const isReel = /instagram\.com\/(?:[^/]+\/)?reels?\//i.test(cleanUrl);
+  const canonicalUrl = `https://www.instagram.com/${isReel ? "reel" : "p"}/${shortcode}/`;
+  let title = "";
+  let thumbnailUrl = "";
+  let videoUrl: string | undefined;
+
+  if (INSTAGRAM_FEED_URL) {
+    try {
+      const res = await fetch(INSTAGRAM_FEED_URL);
+      if (res.ok) {
+        const payload = await res.json();
+        const rawList: BeholdMediaItem[] = Array.isArray(payload.data)
+          ? payload.data
+          : Array.isArray(payload.posts)
+            ? payload.posts
+            : Array.isArray(payload)
+              ? payload
+              : [];
+
+        const matched = rawList.find((m) => {
+          const itemUrl = m.permalink || m.link || "";
+          return itemUrl.includes(shortcode);
+        });
+
+        if (matched) {
+          title = getBeholdTitle(matched);
+          thumbnailUrl = getBeholdThumbnail(matched);
+          videoUrl = getBeholdVideoUrl(matched);
+        }
+      }
+    } catch {
+      // Continúa al fallback OpenGraph
+    }
+  }
+
+  if (!title || !thumbnailUrl) {
+    try {
+      const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(canonicalUrl)}`;
+      const ogRes = await fetch(proxyUrl);
+      if (ogRes.ok) {
+        const ogJson = (await ogRes.json()) as { contents?: string };
+        const html = ogJson.contents || "";
+
+        if (!thumbnailUrl) {
+          const imgMatch =
+            html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+            html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+          if (imgMatch?.[1]) {
+            thumbnailUrl = decodeHtmlEntities(imgMatch[1]);
+          }
+        }
+
+        if (!videoUrl) {
+          const vidMatch =
+            html.match(/<meta[^>]+property=["']og:video(?::secure_url)?["'][^>]+content=["']([^"']+)["']/i) ||
+            html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:video(?::secure_url)?["']/i);
+          if (vidMatch?.[1]) {
+            videoUrl = decodeHtmlEntities(vidMatch[1]);
+          }
+        }
+
+        if (!title) {
+          const titleMatch =
+            html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
+            html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+          if (titleMatch?.[1]) {
+            const rawOgTitle = decodeHtmlEntities(titleMatch[1]);
+            const cleaned = rawOgTitle
+              .replace(/^.*?on Instagram:\s*["“]?/i, "")
+              .replace(/["”]?\s*$/, "")
+              .split("\n")[0]
+              .trim();
+            if (cleaned && !cleaned.toLowerCase().includes("instagram")) {
+              title = cleaned.slice(0, 95);
+            }
+          }
+        }
+      }
+    } catch {
+      // Mantiene valores por defecto si Instagram bloquea la consulta
+    }
+  }
+
+  return {
+    type: "multimedia",
+    platform: "instagram",
+    url: cleanUrl,
+    videoUrl,
+    title: title || "Ver publicación en @prensaobrera",
+    category: "INSTAGRAM",
+    thumbnailUrl,
+  };
 }
