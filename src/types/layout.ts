@@ -113,11 +113,12 @@ export interface MultimediaBlock {
   platform: "youtube" | "instagram";
   url: string;
   videoId?: string;
+  videoUrl?: string;
   title: string;
-  category?: string;
-  thumbnailUrl: string;
-  accentColor?: string;
   publishedAt?: string;
+  category?: string;
+  thumbnailUrl?: string;
+  accentColor?: string;
 }
 
 export type Block = ArticleBlock | BannerBlock | CodeBlock | MultimediaBlock;
