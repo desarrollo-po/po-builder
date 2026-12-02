@@ -13,6 +13,8 @@ export interface PageLayout {
   og_image_url?: string | null;
 }
 
+export type MediaMode = "autoplay" | "static" | "image";
+
 export type TemplateId =
   | "nota-principal"
   | "tres-notas-principales"
@@ -71,6 +73,7 @@ export interface Region {
   codeColumns?: number;
   codeColumnWidths?: number[];
   autoplay?: boolean;
+  mediaMode?: MediaMode;
 }
 
 export interface ArticleBlock {
@@ -90,6 +93,7 @@ export interface ArticleBlock {
     volanta: string | null;
     author?: string | null;
     source?: "po" | "edm";
+    youtubeVideoId?: string | null;
   };
 }
 

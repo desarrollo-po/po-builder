@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { ArticleBlock, Block, MultimediaBlock, SlotVariant } from "../../types/layout";
+import type { ArticleBlock, Block, MediaMode, MultimediaBlock, SlotVariant } from "../../types/layout";
 import {
   BannerCard,
   CodeCard,
@@ -238,9 +238,15 @@ interface Props {
   block: Block | null;
   variant: SlotVariant;
   autoplay?: boolean;
+  mediaMode?: MediaMode;
 }
 
-export default function BlockRenderer({ block, variant, autoplay = true }: Props) {
+export default function BlockRenderer({
+  block,
+  variant,
+  autoplay = true,
+  mediaMode,
+}: Props) {
   if (!block) return null;
 
   if (block.type === "banner") {
@@ -259,6 +265,16 @@ export default function BlockRenderer({ block, variant, autoplay = true }: Props
       return <YoutubeFeaturedEmbed item={block} autoplay={autoplay} />;
     }
     return <MultimediaYoutubeCard item={block} />;
+  }
+
+  if (variant === "nota-principal") {
+    return (
+      <NotaPrincipal
+        article={block}
+        autoplay={autoplay}
+        mediaMode={mediaMode}
+      />
+    );
   }
 
   if (variant === "code" && block.snapshot.source === "edm") {

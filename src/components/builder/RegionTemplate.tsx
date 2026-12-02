@@ -18,6 +18,7 @@ import {
   type BannerBlock,
   type CodeBlock,
   type Block,
+  type MediaMode,
   type MultimediaBlock,
   type Region,
   type SlotVariant,
@@ -249,11 +250,25 @@ export default function RegionTemplate({ region }: Props) {
   const gridClasses = breakpoint ? GRID_MOBILE_CLASSES[breakpoint] : DEFAULT_GRID_MOBILE_CLASSES;
   const slotClasses = breakpoint ? SLOT_MOBILE_CLASSES[breakpoint] : DEFAULT_SLOT_MOBILE_CLASSES;
 
-  const isVideoDestacado = region.template === "video-destacado";
+  const firstBlock = region.blocks[0];
+  const hasNotaPrincipalVideo =
+    region.template === "nota-principal" &&
+    firstBlock?.type === "article" &&
+    !!firstBlock.snapshot.youtubeVideoId;
+  const showAutoplayControls =
+    region.template === "video-destacado" || hasNotaPrincipalVideo;
+  const mediaMode: MediaMode =
+    region.mediaMode ?? (region.autoplay === false ? "static" : "autoplay");
+  const autoplay = region.autoplay ?? true;
 
   return (
     <div>
-      {isVideoDestacado && <VideoDestacadoControls region={region} />}
+      {showAutoplayControls && (
+        <VideoDestacadoControls
+          region={region}
+          showImageOption={region.template === "nota-principal"}
+        />
+      )}
       <div
         className={`grid min-h-[120px] gap-2.5 ${gridClasses}`}
         style={{
@@ -271,6 +286,8 @@ export default function RegionTemplate({ region }: Props) {
             gridArea={slot.gridArea}
             block={region.blocks[slotIndex]}
             gridAreaResetClass={slotClasses}
+            autoplay={autoplay}
+            mediaMode={mediaMode}
           />
         ))}
       </div>
@@ -321,21 +338,28 @@ function InstagramReelsTemplate({ region }: { region: Region }) {
   );
 }
 
-function VideoDestacadoControls({ region }: { region: Region }) {
-  const setRegionAutoplay = useLayoutStore((s) => s.setRegionAutoplay);
-  const isAutoplay = region.autoplay ?? true;
+function VideoDestacadoControls({
+  region,
+  showImageOption = false,
+}: {
+  region: Region;
+  showImageOption?: boolean;
+}) {
+  const setRegionMediaMode = useLayoutStore((s) => s.setRegionMediaMode);
+  const currentMode: MediaMode =
+    region.mediaMode ?? (region.autoplay === false ? "static" : "autoplay");
 
   return (
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-inset bg-white px-3 py-1.5 text-xs">
       <span className="font-semibold text-text-secondary">
         Modo del video principal:
       </span>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
-          onClick={() => setRegionAutoplay(region.id, true)}
+          onClick={() => setRegionMediaMode(region.id, "autoplay")}
           className={`cursor-pointer rounded px-2.5 py-1 text-[11px] font-semibold transition ${
-            isAutoplay
+            currentMode === "autoplay"
               ? "bg-[#9C0015] text-white"
               : "bg-surface-base text-text-secondary hover:bg-surface-accent"
           }`}
@@ -344,15 +368,28 @@ function VideoDestacadoControls({ region }: { region: Region }) {
         </button>
         <button
           type="button"
-          onClick={() => setRegionAutoplay(region.id, false)}
+          onClick={() => setRegionMediaMode(region.id, "static")}
           className={`cursor-pointer rounded px-2.5 py-1 text-[11px] font-semibold transition ${
-            !isAutoplay
+            currentMode === "static"
               ? "bg-[#9C0015] text-white"
               : "bg-surface-base text-text-secondary hover:bg-surface-accent"
           }`}
         >
           Estático (sin autoplay)
         </button>
+        {showImageOption && (
+          <button
+            type="button"
+            onClick={() => setRegionMediaMode(region.id, "image")}
+            className={`cursor-pointer rounded px-2.5 py-1 text-[11px] font-semibold transition ${
+              currentMode === "image"
+                ? "bg-[#9C0015] text-white"
+                : "bg-surface-base text-text-secondary hover:bg-surface-accent"
+            }`}
+          >
+            Foto del artículo
+          </button>
+        )}
       </div>
     </div>
   );
@@ -958,9 +995,22 @@ interface SlotCellProps {
   fullSize?: boolean;
   onRemoveColumn?: () => void;
   gridAreaResetClass?: string;
+  autoplay?: boolean;
+  mediaMode?: MediaMode;
 }
 
-function SlotCell({ regionId, slotIndex, variant, gridArea, block, fullSize, onRemoveColumn, gridAreaResetClass = DEFAULT_SLOT_MOBILE_CLASSES }: SlotCellProps) {
+function SlotCell({
+  regionId,
+  slotIndex,
+  variant,
+  gridArea,
+  block,
+  fullSize,
+  onRemoveColumn,
+  gridAreaResetClass = DEFAULT_SLOT_MOBILE_CLASSES,
+  autoplay = true,
+  mediaMode,
+}: SlotCellProps) {
   const layout = useLayoutStore((s) => s.layout);
   const setSlotBlock = useLayoutStore((s) => s.setSlotBlock);
   const updateBannerImageMobile = useLayoutStore((s) => s.updateBannerImageMobile);
@@ -1040,6 +1090,8 @@ function SlotCell({ regionId, slotIndex, variant, gridArea, block, fullSize, onR
           block={block}
           bannerPreview={bannerPreview}
           onBannerPreviewChange={setBannerPreview}
+          autoplay={autoplay}
+          mediaMode={mediaMode}
         />
       ) : (
         <EmptySlotHint variant={variant} active={isDraggingSomething} isOver={isOver} />
@@ -1359,9 +1411,20 @@ interface SlotBlockProps {
   block: Block;
   bannerPreview: "desktop" | "mobile";
   onBannerPreviewChange: (mode: "desktop" | "mobile") => void;
+  autoplay?: boolean;
+  mediaMode?: MediaMode;
 }
 
-function SlotBlock({ regionId, slotIndex, variant, block, bannerPreview, onBannerPreviewChange }: SlotBlockProps) {
+function SlotBlock({
+  regionId,
+  slotIndex,
+  variant,
+  block,
+  bannerPreview,
+  onBannerPreviewChange,
+  autoplay = true,
+  mediaMode,
+}: SlotBlockProps) {
   const clearSlot = useLayoutStore((s) => s.clearSlot);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `slot-article:${regionId}:${slotIndex}`,
@@ -1376,7 +1439,12 @@ function SlotBlock({ regionId, slotIndex, variant, block, bannerPreview, onBanne
       {...listeners}
     >
       {block.type === "article" ? (
-        <SlotArticleBody variant={variant} article={block} />
+        <SlotArticleBody
+          variant={variant}
+          article={block}
+          autoplay={autoplay}
+          mediaMode={mediaMode}
+        />
       ) : block.type === "banner" ? (
         <SlotBannerBody
           regionId={regionId}
@@ -1681,13 +1749,23 @@ function CodeEditModal({
 function SlotArticleBody({
   variant,
   article,
+  autoplay = true,
+  mediaMode,
 }: {
   variant: SlotVariant;
   article: ArticleBlock;
+  autoplay?: boolean;
+  mediaMode?: MediaMode;
 }) {
   switch (variant) {
     case "nota-principal":
-      return <NotaPrincipal article={article} />;
+      return (
+        <NotaPrincipal
+          article={article}
+          autoplay={autoplay}
+          mediaMode={mediaMode}
+        />
+      );
     case "main-left":
       return <MainLeftArticle article={article} />;
     case "main-right":

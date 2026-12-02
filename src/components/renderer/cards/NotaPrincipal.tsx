@@ -1,58 +1,168 @@
-import type { ArticleBlock } from "../../../types/layout";
+import { useEffect, useRef, useState } from "react";
+import type { ArticleBlock, MediaMode } from "../../../types/layout";
 import { pickImage } from "../../../lib/wpImage";
 
-// NotaPrincipal.tsx
 interface Props {
 	article: ArticleBlock;
+	autoplay?: boolean;
+	mediaMode?: MediaMode;
 }
 
-const NotaPrincipal = ({ article }: Props) => {
+const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 	const { snapshot } = article;
+	const resolvedMode: MediaMode =
+		mediaMode ?? (autoplay === false ? "static" : "autoplay");
+	const isAutoplay = resolvedMode === "autoplay";
+	const youtubeId = resolvedMode === "image" ? null : snapshot.youtubeVideoId;
+
+	const columnRef = useRef<HTMLDivElement>(null);
+	const headerRef = useRef<HTMLDivElement>(null);
+	const footerRef = useRef<HTMLDivElement>(null);
+	const excerptRef = useRef<HTMLDivElement>(null);
+
+	const titleLen = (snapshot.title ?? "").trim().length;
+	const descLen = (snapshot.descripcionDestacado ?? "").trim().length;
+	const estimatedLines = Math.max(
+		2,
+		Math.min(10, 9 - Math.ceil(titleLen / 34) - Math.ceil(descLen / 55))
+	);
+	const [maxLines, setMaxLines] = useState<number>(estimatedLines);
+
+	useEffect(() => {
+		const calculateLines = () => {
+			const col = columnRef.current;
+			const header = headerRef.current;
+			const excerpt = excerptRef.current;
+			if (!col || !header || !excerpt) return;
+
+			if (window.innerWidth < 768) {
+				setMaxLines(6);
+				return;
+			}
+
+			const colStyles = window.getComputedStyle(col);
+			const paddingY =
+				parseFloat(colStyles.paddingTop || "0") +
+				parseFloat(colStyles.paddingBottom || "0");
+			const footerHeight = footerRef.current
+				? footerRef.current.offsetHeight + 10
+				: 0;
+			const gapBuffer = 8;
+
+			const availableHeight =
+				col.clientHeight -
+				paddingY -
+				header.offsetHeight -
+				footerHeight -
+				gapBuffer;
+
+			const lineHeight =
+				parseFloat(window.getComputedStyle(excerpt).lineHeight) || 21;
+
+			const fitLines = Math.floor(availableHeight / lineHeight);
+			setMaxLines(Math.max(1, fitLines));
+		};
+
+		calculateLines();
+
+		const observer = new ResizeObserver(calculateLines);
+		if (columnRef.current) observer.observe(columnRef.current);
+		if (headerRef.current) observer.observe(headerRef.current);
+		window.addEventListener("resize", calculateLines);
+
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("resize", calculateLines);
+		};
+	}, [snapshot.title, snapshot.descripcionDestacado, snapshot.excerpt, snapshot.author]);
+
+	const embedParams = youtubeId
+		? new URLSearchParams({
+				autoplay: isAutoplay ? "1" : "0",
+				playsinline: "1",
+				rel: "0",
+				...(isAutoplay
+					? { mute: "1", loop: "1", playlist: youtubeId }
+					: {}),
+		  }).toString()
+		: "";
+
+	const bodyHtml = snapshot.excerpt || snapshot.descripcion || "";
+
 	return (
 		<article
-			className="@container flex flex-row @max-md:flex-col w-full h-auto bg-gray-100 overflow-hidden group gap-5 @max-md:gap-0"
+			className="@container flex flex-row @max-md:flex-col w-full h-auto @[768px]:aspect-[3.35/1] bg-gray-100 overflow-hidden group gap-6 @max-md:gap-0"
 		>
-			<div className="relative w-[53%] @max-md:w-full shrink-0 overflow-hidden">
-				{/* Imagen izquierda */}
-				{snapshot.imageUrl && (
-					<img
-						src={pickImage(snapshot, "large", "medium_large")}
-						alt={snapshot.title}
-						className="w-full h-full object-cover transition-transform duration-300"
-					/>
+			{/* Media izquierda (53%) */}
+			<div className="relative w-[53%] @max-md:w-full shrink-0 overflow-hidden bg-black">
+				{youtubeId ? (
+					<div className="relative aspect-video h-full w-full">
+						<iframe
+							key={`${youtubeId}-${resolvedMode}`}
+							src={`https://www.youtube.com/embed/${youtubeId}?${embedParams}`}
+							title={snapshot.title}
+							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+							allowFullScreen
+							className="h-full w-full border-0"
+						/>
+					</div>
+				) : (
+					snapshot.imageUrl && (
+						<img
+							src={pickImage(snapshot, "large", "medium_large")}
+							alt={snapshot.title}
+							className="w-full h-full object-cover transition-transform duration-300"
+						/>
+					)
 				)}
-
 			</div>
 
-			{/* Contenido derecho */}
-			<div className="flex flex-col justify-start gap-2 py-3 pr-3 @max-md:px-3 w-full overflow-hidden">
+			{/* Contenido derecho inteligente */}
+			<div
+				ref={columnRef}
+				className="flex flex-1 min-w-0 min-h-0 flex-col justify-between py-4 pr-5 @max-md:px-4 @max-md:py-3.5 overflow-hidden"
+			>
+				<div className="flex flex-col gap-2 min-h-0 overflow-hidden">
+					<div ref={headerRef} className="flex flex-col gap-2 shrink-0">
+						{snapshot.volanta && (
+							<span className="text-[13px] @max-md:text-[11px] font-bold uppercase tracking-wider text-[#9C0015] leading-tight">
+								{snapshot.volanta}
+							</span>
+						)}
 
-				{/* Sección y Volanta */}
-				<div className="flex flex-col gap-0">
-					{snapshot.volanta && (
-						<span
-							className="text-[13px] @max-md:text-[11px] font-bold uppercase tracking-wide leading-tight">
-							{snapshot.volanta}
-						</span>
+						<h2 className="font-agrandir font-['Agrandir',sans-serif] text-[34px] @[960px]:text-[38px] @max-md:text-[22px] font-extrabold leading-[1.08] text-gray-900 tracking-tight">
+							{snapshot.title}
+						</h2>
+
+						{snapshot.descripcionDestacado && (
+							<p className="text-[15px] @max-md:text-[13.5px] italic text-neutral-900 font-medium leading-snug">
+								{snapshot.descripcionDestacado}
+							</p>
+						)}
+					</div>
+
+					{bodyHtml && (
+						<div
+							ref={excerptRef}
+							style={{
+								display: "-webkit-box",
+								WebkitBoxOrient: "vertical",
+								WebkitLineClamp: maxLines,
+								overflow: "hidden",
+							}}
+							className="text-[15px] @[960px]:text-[15.5px] @max-md:text-[13.5px] font-normal text-gray-700 leading-[1.38] [&>p]:m-0"
+							dangerouslySetInnerHTML={{ __html: bodyHtml }}
+						/>
 					)}
 				</div>
 
-				{/* Título */}
-				<h2 className="text-3xl @max-md:text-[18px] @max-md:font-extrabold @max-md:leading-tight @max-md:tracking-tight font-extrabold leading-tight text-gray-900 tracking-tight">
-					{snapshot.title}
-				</h2>
-
-				{snapshot.descripcionDestacado && (
-					<p className="line-clamp-3 text-[17px] @max-md:text-[14px] italic text-black font-medium leading-snug">
-						{snapshot.descripcionDestacado}
-					</p>
-				)}
-
-				{snapshot.excerpt && (
-					<p
-						className="line-clamp-3 text-[17px] @max-md:text-[14px] font-light text-gray-700 leading-tight"
-						dangerouslySetInnerHTML={{ __html: snapshot.excerpt }}
-					/>
+				{snapshot.author && (
+					<div
+						ref={footerRef}
+						className="pt-2 mt-1.5 shrink-0 border-t border-gray-200/80 flex items-center text-[13px] @max-md:text-[12px] font-semibold text-neutral-900"
+					>
+						<span>{snapshot.author}</span>
+					</div>
 				)}
 			</div>
 		</article>

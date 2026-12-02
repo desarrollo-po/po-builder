@@ -16,6 +16,12 @@ interface PoArticleNode {
   slug: string;
   date: string;
   excerpt: string;
+  content?: string | null;
+  autores?: {
+    nodes?: Array<{
+      name?: string | null;
+    }> | null;
+  } | null;
   campos: {
     descripcionDestacado: string | null;
     descripcion: string | null;
@@ -51,6 +57,8 @@ const QUERY_WITH_SEARCH = /* GraphQL */ `
           slug
           date
           excerpt
+          content
+          autores { nodes { name } }
           campos { descripcionDestacado volanta }
           categories { edges { node { name slug } } }
           featuredImage {
@@ -77,6 +85,8 @@ const QUERY_LATEST = /* GraphQL */ `
           slug
           date
           excerpt
+          content
+          autores { nodes { name } }
           campos { descripcionDestacado volanta }
           categories { edges { node { name slug } } }
           featuredImage {
@@ -111,6 +121,8 @@ const QUERY_LATEST_BY_TAG = /* GraphQL */ `
           slug
           date
           excerpt
+          content
+          autores { nodes { name } }
           campos { descripcionDestacado volanta }
           categories { edges { node { name slug } } }
           featuredImage {
@@ -145,6 +157,8 @@ const QUERY_LATEST_BY_REGION = /* GraphQL */ `
           slug
           date
           excerpt
+          content
+          autores { nodes { name } }
           campos { descripcionDestacado volanta }
           categories { edges { node { name slug } } }
           featuredImage {
@@ -161,8 +175,6 @@ const QUERY_LATEST_BY_REGION = /* GraphQL */ `
   }
 `;
 
-// Curated list of "región" terms editors actually use to lay out the home
-// page — the taxonomy has other legacy/unused terms we don't want to show.
 const REGION_SLUGS = [
   "fila-multiple",
   "4-columnas-con-foto",
@@ -202,8 +214,6 @@ async function fetchRegions(): Promise<RegionTerm[]> {
   return data?.regiones?.edges.map((edge) => edge.node) ?? [];
 }
 
-// Catalog of curated regions — static enough that it never needs a refetch
-// within a session.
 export function useRegions() {
   return useQuery({
     queryKey: ["po-regiones"],
@@ -212,10 +222,39 @@ export function useRegions() {
   });
 }
 
+function extractFirstYoutubeId(html?: string | null): string | null {
+  if (!html) return null;
+  const match = html.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+  );
+  return match ? match[1] : null;
+}
+
+function buildRichExcerpt(content?: string | null, fallbackExcerpt?: string | null): string {
+  if (content) {
+    const cleanText = content
+      .replace(/\[[^\]]*\]/g, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&hellip;/g, "...")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (cleanText.length > 0) {
+      return cleanText.slice(0, 750);
+    }
+  }
+  return fallbackExcerpt ?? "";
+}
+
 function toSnapshot(node: PoArticleNode): ArticleSnapshot {
+  const autoresNames = (node.autores?.nodes ?? [])
+    .map((a) => a?.name?.trim())
+    .filter((name): name is string => Boolean(name));
+
   return {
     title: node.title ?? "",
-    excerpt: node.excerpt,
+    excerpt: buildRichExcerpt(node.content, node.excerpt),
     descripcionDestacado: node.campos?.descripcionDestacado ?? "",
     descripcion: node.campos?.descripcion ?? "",
     slug: node.slug,
@@ -225,7 +264,9 @@ function toSnapshot(node: PoArticleNode): ArticleSnapshot {
     categoryName: node.categories?.edges?.[0]?.node?.name ?? null,
     categorySlug: node.categories?.edges?.[0]?.node?.slug ?? null,
     volanta: node.campos?.volanta ?? null,
+    author: autoresNames.length > 0 ? autoresNames.join(", ") : null,
     source: "po",
+    youtubeVideoId: extractFirstYoutubeId(node.content),
   };
 }
 
@@ -237,11 +278,6 @@ async function fetchPage(
 ): Promise<ContentPage<PoArticleItem>> {
   const trimmed = query.trim();
   const useSearch = trimmed.length > 0;
-  // Tag/region filtering only kicks in when the editor is not actively
-  // searching — the search box deliberately bypasses both so the user can
-  // still pull in articles from outside the filter when they need to.
-  // Region is an explicit, session-level filter the editor just picked, so
-  // it takes priority over the page's tag when both happen to be set.
   const regionSlug = useArticleFilterStore.getState().regionSlug || null;
   const useRegion = !useSearch && !!regionSlug;
   const pageTagSlug = useLayoutStore.getState().layout?.tag_slug ?? null;
