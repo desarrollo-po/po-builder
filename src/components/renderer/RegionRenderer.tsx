@@ -441,36 +441,38 @@ function CodeRegionRender({ region }: { region: Region }) {
 
 function CuadriculaRender({ region }: { region: Region }) {
   const spec = TEMPLATE_SPECS.cuadricula;
-  const heights = region.bannerHeights ?? [200, 200];
+  const heights = region.bannerHeights ?? [220, 220];
   const articleSlots = spec.slots.slice(0, 4);
   const bannerSlots = spec.slots.slice(4, 6);
 
   return (
     <section
       data-region-template={region.template}
-      className="flex flex-col gap-[18px] @[512px]:flex-row @[512px]:items-stretch"
+      className="grid grid-cols-[1fr_1fr_300px] gap-[18px] @max-[736px]:grid-cols-1!"
     >
+      {/* Fila 1: Tarjetas 1 y 2 + Banner 1 (proporcional en mobile, altura controlada en desktop) */}
+      <div className="min-w-0">
+        <BlockRenderer block={region.blocks[0] ?? null} variant={articleSlots[0].variant} />
+      </div>
+      <div className="min-w-0">
+        <BlockRenderer block={region.blocks[1] ?? null} variant={articleSlots[1].variant} />
+      </div>
       <div
-        className="grid flex-[2] gap-[18px] @max-[512px]:grid-cols-1!"
-        style={{
-          gridTemplateColumns: "1fr 1fr",
-          gridTemplateRows: "1fr 1fr",
-        }}
+        style={{ "--banner-h": `${heights[0]}px` } as CSSProperties}
+        className="min-w-0 overflow-hidden @[736px]:h-[var(--banner-h)] @[736px]:self-start [&>*]:w-full [&_img]:h-auto [&_img]:w-full @[736px]:[&>*]:h-full @[736px]:[&_img]:h-full @[736px]:[&_img]:object-cover"
       >
-        {articleSlots.map((slot, i) => (
-          <div key={i}>
-            <BlockRenderer block={region.blocks[i] ?? null} variant={slot.variant} />
-          </div>
-        ))}
+        <BlockRenderer block={region.blocks[4] ?? null} variant={bannerSlots[0].variant} />
       </div>
 
-      <div className="flex flex-[1] flex-col gap-[18px]">
-        <div className="overflow-hidden" style={{ height: heights[0] }}>
-          <BlockRenderer block={region.blocks[4] ?? null} variant={bannerSlots[0].variant} />
-        </div>
-        <div className="overflow-hidden" style={{ height: heights[1] }}>
-          <BlockRenderer block={region.blocks[5] ?? null} variant={bannerSlots[1].variant} />
-        </div>
+      {/* Fila 2: Tarjetas 3 y 4 + Banner 2 (proporcional en mobile, alineado al borde inferior en desktop) */}
+      <div className="min-w-0">
+        <BlockRenderer block={region.blocks[2] ?? null} variant={articleSlots[2].variant} />
+      </div>
+      <div className="min-w-0">
+        <BlockRenderer block={region.blocks[3] ?? null} variant={articleSlots[3].variant} />
+      </div>
+      <div className="min-w-0 overflow-hidden @[736px]:h-full [&>*]:w-full [&_img]:h-auto [&_img]:w-full @[736px]:[&>*]:h-full @[736px]:[&_img]:h-full @[736px]:[&_img]:object-cover">
+        <BlockRenderer block={region.blocks[5] ?? null} variant={bannerSlots[1].variant} />
       </div>
     </section>
   );
