@@ -83,6 +83,8 @@ export default function RegionRenderer({ region }: Props) {
           <BlockRenderer
             block={region.blocks[slotIndex] ?? null}
             variant={slot.variant}
+            autoplay={region.autoplay}
+            mediaMode={region.mediaMode}
           />
         </div>
       ))}
@@ -139,6 +141,7 @@ function VideoDestacadoRender({ region }: { region: Region }) {
           block={region.blocks[0] ?? null}
           variant="video-destacado-primary"
           autoplay={autoplay}
+          mediaMode={region.mediaMode}
         />
       </div>
 

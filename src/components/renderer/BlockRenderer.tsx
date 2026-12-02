@@ -200,21 +200,25 @@ function EdmHomogenizedCard({
 function YoutubeFeaturedEmbed({
   item,
   autoplay = true,
+  mediaMode,
 }: {
   item: MultimediaBlock;
   autoplay?: boolean;
+  mediaMode?: MediaMode;
 }) {
-  if (!item.videoId) {
+  const isAutoplay = mediaMode ? mediaMode === "autoplay" : autoplay;
+
+  if (!item.videoId || mediaMode === "image") {
     return <MultimediaYoutubeCard item={item} />;
   }
 
   const params = new URLSearchParams({
-    autoplay: autoplay ? "1" : "0",
+    autoplay: isAutoplay ? "1" : "0",
     playsinline: "1",
     rel: "0",
   });
 
-  if (autoplay) {
+  if (isAutoplay) {
     params.set("mute", "1");
     params.set("loop", "1");
     params.set("playlist", item.videoId);
@@ -223,7 +227,7 @@ function YoutubeFeaturedEmbed({
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-md bg-black shadow-sm">
       <iframe
-        key={`${item.videoId}-${autoplay ? "autoplay" : "static"}`}
+        key={`${item.videoId}-${isAutoplay ? "autoplay" : "static"}`}
         src={`https://www.youtube.com/embed/${item.videoId}?${params.toString()}`}
         title={item.title || "Video destacado"}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -262,7 +266,13 @@ export default function BlockRenderer({
       return <MultimediaReelCard item={block} />;
     }
     if (variant === "video-destacado-primary") {
-      return <YoutubeFeaturedEmbed item={block} autoplay={autoplay} />;
+      return (
+        <YoutubeFeaturedEmbed
+          item={block}
+          autoplay={autoplay}
+          mediaMode={mediaMode}
+        />
+      );
     }
     return <MultimediaYoutubeCard item={block} />;
   }
