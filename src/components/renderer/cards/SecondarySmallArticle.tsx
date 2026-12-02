@@ -50,7 +50,7 @@ export default function SecondarySmallArticle({ article }: Props) {
             )}
           </div>
         )}
-        <h2 className="text-[18px] font-extrabold leading-tight text-gray-900 tracking-tight">
+        <h2 className="font-agrandir font-['Agrandir',sans-serif] text-[18px] font-extrabold leading-tight text-gray-900 tracking-tight">
           {snapshot.title}
         </h2>
         {(snapshot.descripcionDestacado || snapshot.excerpt) && (

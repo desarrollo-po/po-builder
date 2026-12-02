@@ -83,6 +83,8 @@ export default function RegionRenderer({ region }: Props) {
           <BlockRenderer
             block={region.blocks[slotIndex] ?? null}
             variant={slot.variant}
+            autoplay={region.autoplay}
+            mediaMode={region.mediaMode}
           />
         </div>
       ))}
@@ -126,7 +128,7 @@ function VideoDestacadoRender({ region }: { region: Region }) {
   const rightCardLayoutClass = isRightEdmArticle
     ? "[&>div]:h-full"
     : isRightArticle
-      ? "[&>article]:flex [&>article]:h-full [&>article]:flex-col [&>article]:gap-2.5 [&_a:has(img)]:min-h-0 [&_a:has(img)]:flex-1 [&_a:has(img)]:overflow-hidden [&_img]:h-full [&_img]:max-h-none [&_img]:w-full [&_img]:object-cover"
+      ? "[&>article]:h-full"
       : "[&>div]:h-full [&>button]:flex [&>button]:h-full [&>button]:w-full [&>button]:flex-col [&>button>div:first-child]:flex [&>button>div:first-child]:w-full [&>button>div:first-child]:shrink-0 [&>button>div:first-child]:flex-row [&>button>div:first-child]:items-center [&>button>div:first-child]:justify-between [&>button>div:last-child]:min-h-0 [&>button>div:last-child]:w-full [&>button>div:last-child]:flex-1 [&_img]:h-full [&_img]:w-full [&_img]:object-cover";
 
   return (
@@ -139,12 +141,13 @@ function VideoDestacadoRender({ region }: { region: Region }) {
           block={region.blocks[0] ?? null}
           variant="video-destacado-primary"
           autoplay={autoplay}
+          mediaMode={region.mediaMode}
         />
       </div>
 
       <div
-        style={targetHeight ? { height: `${targetHeight}px` } : undefined}
-        className={`min-w-0 overflow-hidden ${rightCardLayoutClass}`}
+        style={targetHeight ? { height: `${targetHeight + 12}px` } : undefined}
+        className={`min-w-0 p-1.5 -m-1.5 ${rightCardLayoutClass}`}
       >
         <BlockRenderer
           block={rightBlock}
@@ -441,36 +444,36 @@ function CodeRegionRender({ region }: { region: Region }) {
 
 function CuadriculaRender({ region }: { region: Region }) {
   const spec = TEMPLATE_SPECS.cuadricula;
-  const heights = region.bannerHeights ?? [200, 200];
+  const heights = region.bannerHeights ?? [220, 220];
   const articleSlots = spec.slots.slice(0, 4);
   const bannerSlots = spec.slots.slice(4, 6);
 
   return (
     <section
       data-region-template={region.template}
-      className="flex flex-col gap-[18px] @[512px]:flex-row @[512px]:items-stretch"
+      className="grid grid-cols-[1fr_1fr_300px] gap-[18px] @max-[736px]:grid-cols-1!"
     >
+      <div className="min-w-0">
+        <BlockRenderer block={region.blocks[0] ?? null} variant={articleSlots[0].variant} />
+      </div>
+      <div className="min-w-0">
+        <BlockRenderer block={region.blocks[1] ?? null} variant={articleSlots[1].variant} />
+      </div>
       <div
-        className="grid flex-[2] gap-[18px] @max-[512px]:grid-cols-1!"
-        style={{
-          gridTemplateColumns: "1fr 1fr",
-          gridTemplateRows: "1fr 1fr",
-        }}
+        style={{ "--banner-h": `${heights[0]}px` } as CSSProperties}
+        className="min-w-0 overflow-hidden @[736px]:h-[var(--banner-h)] @[736px]:self-start [&>*]:w-full [&_img]:h-auto [&_img]:w-full @[736px]:[&>*]:h-full @[736px]:[&_img]:h-full @[736px]:[&_img]:object-cover"
       >
-        {articleSlots.map((slot, i) => (
-          <div key={i}>
-            <BlockRenderer block={region.blocks[i] ?? null} variant={slot.variant} />
-          </div>
-        ))}
+        <BlockRenderer block={region.blocks[4] ?? null} variant={bannerSlots[0].variant} />
       </div>
 
-      <div className="flex flex-[1] flex-col gap-[18px]">
-        <div className="overflow-hidden" style={{ height: heights[0] }}>
-          <BlockRenderer block={region.blocks[4] ?? null} variant={bannerSlots[0].variant} />
-        </div>
-        <div className="overflow-hidden" style={{ height: heights[1] }}>
-          <BlockRenderer block={region.blocks[5] ?? null} variant={bannerSlots[1].variant} />
-        </div>
+      <div className="min-w-0">
+        <BlockRenderer block={region.blocks[2] ?? null} variant={articleSlots[2].variant} />
+      </div>
+      <div className="min-w-0">
+        <BlockRenderer block={region.blocks[3] ?? null} variant={articleSlots[3].variant} />
+      </div>
+      <div className="min-w-0 overflow-hidden @[736px]:h-full [&>*]:w-full [&_img]:h-auto [&_img]:w-full @[736px]:[&>*]:h-full @[736px]:[&_img]:h-full @[736px]:[&_img]:object-cover">
+        <BlockRenderer block={region.blocks[5] ?? null} variant={bannerSlots[1].variant} />
       </div>
     </section>
   );

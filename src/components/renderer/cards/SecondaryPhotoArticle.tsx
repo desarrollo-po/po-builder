@@ -29,7 +29,7 @@ export default function SecondaryPhotoArticle({ article }: Props) {
         </div>
       )}
       <div className="flex flex-col gap-1.5 p-[15px]">
-        <h2 className="text-[30px] @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-bold leading-tight">
+        <h2 className="font-agrandir font-['Agrandir',sans-serif] text-[30px] @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-bold leading-tight">
           {snapshot.title}
         </h2>
         {snapshot.descripcionDestacado && (

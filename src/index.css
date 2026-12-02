@@ -2,6 +2,13 @@
 
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Agrandir";
+  src: url("/fonts/suscribite/Agrandir-TextBold.otf") format("opentype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme {
   /* Surfaces — warm, paper-like */
   --color-surface-base: #FAFAF8;
@@ -66,6 +73,7 @@
   --font-serif: Georgia, ui-serif, serif;
   --font-sans: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, Menlo, Monaco, monospace;
+  --font-agrandir: 'Agrandir', sans-serif;
 
   --text-xs: 12px;
   --text-xs--line-height: 1.5;
@@ -271,6 +279,10 @@ button:disabled {
   color: var(--accent);
 }
 
+}
+
+.font-agrandir {
+  font-family: "Agrandir", sans-serif !important;
 }
 
 .edm-title-oswald {

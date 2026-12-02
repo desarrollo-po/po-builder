@@ -6,6 +6,7 @@ import type {
   Region,
   Block,
   TemplateId,
+  MediaMode,
 } from "../types/layout";
 import { TEMPLATE_SPECS } from "../types/layout";
 import { saveLayout, publishLayout, loadLayout } from "../lib/supabase";
@@ -54,6 +55,7 @@ interface LayoutState {
   removeCodeColumn: (regionId: string, slotIndex: number) => void;
   setCodeColumnWidths: (regionId: string, widths: number[]) => void;
   setRegionAutoplay: (regionId: string, autoplay: boolean) => void;
+  setRegionMediaMode: (regionId: string, mediaMode: MediaMode) => void;
   updateMetadata: (patch: Partial<Pick<PageLayout, "title" | "meta_description" | "og_image_url">>) => void;
 
   save: () => Promise<{ success: boolean; error?: string }>;
@@ -116,7 +118,8 @@ function createRegion(template: TemplateId): Region {
     template,
     order: 0,
     blocks: Array.from({ length: spec.slotsCount }, () => null),
-    ...(template === "video-destacado" ? { autoplay: true } : {}),
+    ...(template === "video-destacado" ? { autoplay: true, mediaMode: "autoplay" as const } : {}),
+    ...(template === "nota-principal" ? { autoplay: true, mediaMode: "autoplay" as const } : {}),
   };
 }
 
@@ -302,7 +305,28 @@ export const useLayoutStore = create<LayoutState>()(
 
         setRegionAutoplay: (regionId, autoplay) =>
           updateRegions((regions) =>
-            regions.map((r) => (r.id === regionId ? { ...r, autoplay } : r)),
+            regions.map((r) =>
+              r.id === regionId
+                ? {
+                    ...r,
+                    autoplay,
+                    mediaMode: autoplay ? "autoplay" : "static",
+                  }
+                : r,
+            ),
+          ),
+
+        setRegionMediaMode: (regionId, mediaMode) =>
+          updateRegions((regions) =>
+            regions.map((r) =>
+              r.id === regionId
+                ? {
+                    ...r,
+                    mediaMode,
+                    autoplay: mediaMode === "autoplay",
+                  }
+                : r,
+            ),
           ),
 
         updateMetadata: (patch) => {
