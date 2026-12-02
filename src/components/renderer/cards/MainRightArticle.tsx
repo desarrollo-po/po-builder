@@ -33,7 +33,7 @@ export default function MainRightArticle({ article }: Props) {
             {snapshot.volanta}
           </span>
         )}
-        <h2 className="m-0 text-[18px] @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-bold leading-[1.25] text-[var(--text-primary)]">
+        <h2 className="font-agrandir font-['Agrandir',sans-serif] m-0 text-[18px] @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-bold leading-[1.25] text-[var(--text-primary)]">
           {snapshot.title}
         </h2>
         {snapshot.descripcionDestacado && (

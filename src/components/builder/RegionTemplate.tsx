@@ -1333,7 +1333,7 @@ function minHeightClassFor(variant: SlotVariant): string {
       return "min-h-[220px]";
     case "video-destacado-primary":
     case "video-destacado-secondary":
-      return "min-h-[260px]";
+      return "min-h-[220px]";
   }
 }
 
@@ -1431,6 +1431,27 @@ function SlotBlock({
     data: { kind: "slot-article", regionId, slotIndex },
   });
 
+  const isFeaturedYoutube =
+    block.type === "multimedia" &&
+    block.platform !== "instagram" &&
+    (variant === "video-destacado-primary" || variant === "video-destacado-secondary");
+
+  const resolvedMode: MediaMode =
+    mediaMode ?? (autoplay === false ? "static" : "autoplay");
+  const isAutoplay = resolvedMode === "autoplay";
+
+  const featuredEmbedParams =
+    isFeaturedYoutube && block.type === "multimedia" && block.videoId
+      ? new URLSearchParams({
+          autoplay: isAutoplay ? "1" : "0",
+          playsinline: "1",
+          rel: "0",
+          ...(isAutoplay
+            ? { mute: "1", loop: "1", playlist: block.videoId }
+            : {}),
+        }).toString()
+      : "";
+
   return (
     <div
       ref={setNodeRef}
@@ -1456,16 +1477,37 @@ function SlotBlock({
       ) : block.type === "multimedia" ? (
         variant === "multimedia-reel" || block.platform === "instagram" ? (
           <MultimediaReelCard item={block} />
+        ) : isFeaturedYoutube && block.videoId ? (
+          <div className="relative aspect-video w-full overflow-hidden bg-black">
+            <iframe
+              key={`${block.videoId}-${resolvedMode}`}
+              src={`https://www.youtube.com/embed/${block.videoId}?${featuredEmbedParams}`}
+              title={block.title || "Video destacado"}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          </div>
         ) : (
           <div className="flex h-full flex-col bg-surface-accent">
             {block.thumbnailUrl ? (
               <img
                 src={block.thumbnailUrl}
                 alt={block.title}
-                className="h-32 w-full object-cover"
+                className={
+                  isFeaturedYoutube
+                    ? "aspect-video w-full object-cover"
+                    : "h-32 w-full object-cover"
+                }
               />
             ) : (
-              <div className="flex h-32 w-full items-center justify-center bg-neutral-800 text-xs text-white/70">
+              <div
+                className={
+                  isFeaturedYoutube
+                    ? "flex aspect-video w-full items-center justify-center bg-neutral-800 text-xs text-white/70"
+                    : "flex h-32 w-full items-center justify-center bg-neutral-800 text-xs text-white/70"
+                }
+              >
                 Sin miniatura
               </div>
             )}
@@ -1784,7 +1826,7 @@ function SlotArticleBody({
       if (article.snapshot.source === "edm") {
         return <EdmHomogenizedCard article={article} />;
       }
-      return <MainLeftArticle article={article} />;
+      return <MainLeftArticle article={article} compact />;
     }
     case "banner":
     case "multimedia-reel":

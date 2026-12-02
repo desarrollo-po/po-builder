@@ -128,7 +128,7 @@ function VideoDestacadoRender({ region }: { region: Region }) {
   const rightCardLayoutClass = isRightEdmArticle
     ? "[&>div]:h-full"
     : isRightArticle
-      ? "[&>article]:flex [&>article]:h-full [&>article]:flex-col [&>article]:gap-2.5 [&_a:has(img)]:min-h-0 [&_a:has(img)]:flex-1 [&_a:has(img)]:overflow-hidden [&_img]:h-full [&_img]:max-h-none [&_img]:w-full [&_img]:object-cover"
+      ? "[&>article]:h-full"
       : "[&>div]:h-full [&>button]:flex [&>button]:h-full [&>button]:w-full [&>button]:flex-col [&>button>div:first-child]:flex [&>button>div:first-child]:w-full [&>button>div:first-child]:shrink-0 [&>button>div:first-child]:flex-row [&>button>div:first-child]:items-center [&>button>div:first-child]:justify-between [&>button>div:last-child]:min-h-0 [&>button>div:last-child]:w-full [&>button>div:last-child]:flex-1 [&_img]:h-full [&_img]:w-full [&_img]:object-cover";
 
   return (
@@ -146,8 +146,8 @@ function VideoDestacadoRender({ region }: { region: Region }) {
       </div>
 
       <div
-        style={targetHeight ? { height: `${targetHeight}px` } : undefined}
-        className={`min-w-0 overflow-hidden ${rightCardLayoutClass}`}
+        style={targetHeight ? { height: `${targetHeight + 12}px` } : undefined}
+        className={`min-w-0 p-1.5 -m-1.5 ${rightCardLayoutClass}`}
       >
         <BlockRenderer
           block={rightBlock}
@@ -453,7 +453,6 @@ function CuadriculaRender({ region }: { region: Region }) {
       data-region-template={region.template}
       className="grid grid-cols-[1fr_1fr_300px] gap-[18px] @max-[736px]:grid-cols-1!"
     >
-      {/* Fila 1: Tarjetas 1 y 2 + Banner 1 (proporcional en mobile, altura controlada en desktop) */}
       <div className="min-w-0">
         <BlockRenderer block={region.blocks[0] ?? null} variant={articleSlots[0].variant} />
       </div>
@@ -467,7 +466,6 @@ function CuadriculaRender({ region }: { region: Region }) {
         <BlockRenderer block={region.blocks[4] ?? null} variant={bannerSlots[0].variant} />
       </div>
 
-      {/* Fila 2: Tarjetas 3 y 4 + Banner 2 (proporcional en mobile, alineado al borde inferior en desktop) */}
       <div className="min-w-0">
         <BlockRenderer block={region.blocks[2] ?? null} variant={articleSlots[2].variant} />
       </div>

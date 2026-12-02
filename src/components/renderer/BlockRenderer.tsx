@@ -291,8 +291,11 @@ export default function BlockRenderer({
     return <EdmHomogenizedCard article={block} equalHeight />;
   }
 
-  if (variant === "video-destacado-secondary" && block.snapshot.source === "edm") {
-    return <EdmHomogenizedCard article={block} />;
+  if (variant === "video-destacado-secondary") {
+    if (block.snapshot.source === "edm") {
+      return <EdmHomogenizedCard article={block} />;
+    }
+    return <MainLeftArticle article={block} compact />;
   }
 
   const ArticleCard = ARTICLE_CARDS[variant];
