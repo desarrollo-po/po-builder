@@ -94,6 +94,9 @@ export interface ArticleBlock {
     source?: "po" | "edm";
     youtubeVideoId?: string | null;
   };
+  // Per-article override of the region's mediaMode (only meaningful when the
+  // article has a YouTube video). Absent = follow the region.
+  mediaMode?: MediaMode;
 }
 
 export interface BannerBlock {
@@ -380,6 +383,51 @@ export function codeColumnWidthsFor(region: Region): number[] {
 
 export function slotAcceptsCode(variant: SlotVariant): boolean {
   return variant === "code";
+}
+
+// Templates whose mediaMode predates this helper: they always defaulted to
+// playing the video. Every other region defaults to the article photo so
+// layouts saved before the per-region selector keep rendering as before.
+const VIDEO_FIRST_TEMPLATES: TemplateId[] = ["nota-principal", "video-destacado"];
+
+export function resolveMediaMode(region: Region): MediaMode {
+  if (region.mediaMode) return region.mediaMode;
+  if (VIDEO_FIRST_TEMPLATES.includes(region.template)) {
+    return region.autoplay === false ? "static" : "autoplay";
+  }
+  return "image";
+}
+
+// Slot variants whose card has a media area (ArticleMedia / NotaPrincipal).
+// Text-only variants (secondary-text, "sin foto" regions) and EDM cards never
+// show a video, so they don't get the mode selector.
+const MEDIA_SLOT_VARIANTS: SlotVariant[] = [
+  "nota-principal",
+  "main-left",
+  "main-right",
+  "secondary-photo",
+  "secondary-small",
+];
+
+// True if the article in this slot has a video its card can actually show.
+export function slotHasArticleVideo(region: Region, slotIndex: number): boolean {
+  const block = region.blocks[slotIndex];
+  if (block?.type !== "article" || !block.snapshot.youtubeVideoId) return false;
+  const variant = slotVariantAt(region.template, slotIndex);
+  return !!variant && MEDIA_SLOT_VARIANTS.includes(variant);
+}
+
+export function countArticleVideos(region: Region): number {
+  return region.blocks.filter((_, i) => slotHasArticleVideo(region, i)).length;
+}
+
+export function regionHasArticleVideo(region: Region): boolean {
+  return countArticleVideos(region) > 0;
+}
+
+// Effective mode for one block: its own override, else the region's mode.
+export function blockMediaMode(block: Block | null, regionMode: MediaMode | undefined): MediaMode | undefined {
+  return (block?.type === "article" && block.mediaMode) || regionMode;
 }
 
 export function slotAccepts(variant: SlotVariant, blockType: Block["type"]): boolean {

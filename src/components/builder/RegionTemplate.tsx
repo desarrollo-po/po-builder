@@ -14,6 +14,11 @@ import {
   TEMPLATE_MOBILE_BREAKPOINT,
   slotAccepts,
   codeColumnWidthsFor,
+  resolveMediaMode,
+  regionHasArticleVideo,
+  countArticleVideos,
+  slotHasArticleVideo,
+  blockMediaMode,
   type ArticleBlock,
   type BannerBlock,
   type CodeBlock,
@@ -24,6 +29,9 @@ import {
   type SlotVariant,
 } from "../../types/layout";
 import logoEdm from "../../assets/logo-edm.svg";
+import YoutubeIframe from "../renderer/YoutubeIframe";
+import { extractYoutubeId } from "../../lib/youtube";
+import { CardDensityProvider } from "../renderer/cards/CardDensity";
 import {
   MainLeftArticle,
   MainRightArticle,
@@ -55,11 +63,6 @@ const SLOT_MOBILE_CLASSES: Record<number, string> = {
   900: "@max-[900px]:[grid-area:auto]!",
 };
 const DEFAULT_SLOT_MOBILE_CLASSES = "@max-md:[grid-area:auto]!";
-
-function extractYoutubeId(url: string): string | null {
-  const match = url.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
-  return match ? match[1] : null;
-}
 
 function extractInstagramShortcode(url: string): string | null {
   const match = url.match(/instagram\.com\/(?:[^/]+\/)?(?:reel|reels|p|tv)\/([a-zA-Z0-9_-]+)/);
@@ -250,23 +253,18 @@ export default function RegionTemplate({ region }: Props) {
   const gridClasses = breakpoint ? GRID_MOBILE_CLASSES[breakpoint] : DEFAULT_GRID_MOBILE_CLASSES;
   const slotClasses = breakpoint ? SLOT_MOBILE_CLASSES[breakpoint] : DEFAULT_SLOT_MOBILE_CLASSES;
 
-  const firstBlock = region.blocks[0];
-  const hasNotaPrincipalVideo =
-    region.template === "nota-principal" &&
-    firstBlock?.type === "article" &&
-    !!firstBlock.snapshot.youtubeVideoId;
-  const showAutoplayControls =
-    region.template === "video-destacado" || hasNotaPrincipalVideo;
-  const mediaMode: MediaMode =
-    region.mediaMode ?? (region.autoplay === false ? "static" : "autoplay");
+  const isVideoDestacado = region.template === "video-destacado";
+  const showMediaControls = isVideoDestacado || regionHasArticleVideo(region);
+  const mediaMode = resolveMediaMode(region);
   const autoplay = region.autoplay ?? true;
 
   return (
     <div>
-      {showAutoplayControls && (
-        <VideoDestacadoControls
+      {showMediaControls && (
+        <MediaModeControls
           region={region}
-          showImageOption={region.template === "nota-principal"}
+          label={isVideoDestacado ? "Modo del video principal:" : "Todas las notas con video:"}
+          showImageOption={!isVideoDestacado}
         />
       )}
       <div
@@ -338,21 +336,30 @@ function InstagramReelsTemplate({ region }: { region: Region }) {
   );
 }
 
-function VideoDestacadoControls({
+// Region-level video mode. Applies to every article in the region that has a
+// YouTube video (and to the primary video in video-destacado).
+function MediaModeControls({
   region,
+  label,
   showImageOption = false,
 }: {
   region: Region;
+  label: string;
   showImageOption?: boolean;
 }) {
   const setRegionMediaMode = useLayoutStore((s) => s.setRegionMediaMode);
-  const currentMode: MediaMode =
-    region.mediaMode ?? (region.autoplay === false ? "static" : "autoplay");
+  const currentMode = resolveMediaMode(region);
+  const hasOverrides = region.blocks.some((b) => b?.type === "article" && !!b.mediaMode);
 
   return (
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-inset bg-white px-3 py-1.5 text-xs">
       <span className="font-semibold text-text-secondary">
-        Modo del video principal:
+        {label}
+        {hasOverrides && (
+          <span className="ml-1.5 font-normal text-text-tertiary">
+            (algunas notas tienen modo propio; elegir acá las iguala a todas)
+          </span>
+        )}
       </span>
       <div className="flex flex-wrap items-center gap-1.5">
         <button
@@ -391,6 +398,54 @@ function VideoDestacadoControls({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+const SLOT_MODE_OPTIONS: { mode: MediaMode; label: string; title: string }[] = [
+  { mode: "autoplay", label: "Auto", title: "Video con autoplay (mute)" },
+  { mode: "static", label: "Estático", title: "Video sin autoplay" },
+  { mode: "image", label: "Foto", title: "Foto del artículo" },
+];
+
+// Per-article override of the region's video mode, overlaid on the slot.
+function SlotMediaModeControl({
+  regionId,
+  slotIndex,
+  current,
+  overridden,
+}: {
+  regionId: string;
+  slotIndex: number;
+  current: MediaMode;
+  overridden: boolean;
+}) {
+  const setSlotMediaMode = useLayoutStore((s) => s.setSlotMediaMode);
+
+  return (
+    <div
+      className="absolute left-1.5 top-1.5 z-10 flex items-center gap-0.5 rounded-md bg-white/95 p-0.5 shadow-md ring-1 ring-black/10"
+      title={overridden ? "Modo propio de esta nota" : "Sigue el modo de la región"}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {SLOT_MODE_OPTIONS.map(({ mode, label, title }) => (
+        <button
+          key={mode}
+          type="button"
+          title={title}
+          onClick={() => setSlotMediaMode(regionId, slotIndex, mode)}
+          className={`cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-semibold transition ${
+            current === mode
+              ? overridden
+                ? "bg-[#9C0015] text-white"
+                : "bg-neutral-700 text-white"
+              : "text-text-secondary hover:bg-surface-accent"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -561,24 +616,30 @@ function CuadriculaTemplate({ region }: { region: Region }) {
   const spec = TEMPLATE_SPECS.cuadricula;
   const articleSlots = spec.slots.slice(0, 4);
   const bannerSlots = spec.slots.slice(4, 6);
+  const mediaMode = resolveMediaMode(region);
 
   // Mirrors CuadriculaRender: banners split the article grid's height into
   // two equal rows. [contain:size] stops the banner image from driving row
   // height, so both banners always match.
   return (
-    <div className="flex min-h-[120px] flex-col gap-2.5 @[512px]:flex-row @[512px]:items-stretch">
-      <div className="grid flex-2 grid-cols-2 grid-rows-[1fr_1fr] gap-2.5 @max-[512px]:grid-cols-1!">
-        {articleSlots.map((slot, i) => (
-          <SlotCell key={i} regionId={region.id} slotIndex={i} variant={slot.variant} gridArea="" block={region.blocks[i]} />
-        ))}
-      </div>
+    <div>
+      {regionHasArticleVideo(region) && (
+        <MediaModeControls region={region} label="Todas las notas con video:" showImageOption />
+      )}
+      <div className="flex min-h-[120px] flex-col gap-2.5 @[512px]:flex-row @[512px]:items-stretch">
+        <div className="grid flex-2 grid-cols-2 grid-rows-[1fr_1fr] gap-2.5 @max-[512px]:grid-cols-1!">
+          {articleSlots.map((slot, i) => (
+            <SlotCell key={i} regionId={region.id} slotIndex={i} variant={slot.variant} gridArea="" block={region.blocks[i]} mediaMode={mediaMode} />
+          ))}
+        </div>
 
-      <div className="grid flex-1 grid-rows-[1fr_1fr] gap-2.5">
-        {bannerSlots.map((slot, i) => (
-          <div key={i} className="h-[200px] min-h-0 overflow-hidden @[512px]:h-auto @[512px]:min-h-[140px] @[512px]:[contain:size]">
-            <SlotCell regionId={region.id} slotIndex={4 + i} variant={slot.variant} gridArea="" block={region.blocks[4 + i]} fullSize />
-          </div>
-        ))}
+        <div className="grid flex-1 grid-rows-[1fr_1fr] gap-2.5">
+          {bannerSlots.map((slot, i) => (
+            <div key={i} className="h-[200px] min-h-0 overflow-hidden @[512px]:h-auto @[512px]:min-h-[140px] @[512px]:[contain:size]">
+              <SlotCell regionId={region.id} slotIndex={4 + i} variant={slot.variant} gridArea="" block={region.blocks[4 + i]} fullSize />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -627,7 +688,12 @@ function MasNotasEdmTemplate({ region }: { region: Region }) {
   };
 
   return (
+    <>
+    {regionHasArticleVideo(region) && (
+      <MediaModeControls region={region} label="Todas las notas con video:" showImageOption />
+    )}
     <div className="flex min-h-[120px] flex-col gap-2.5 @[736px]:flex-row @[736px]:items-stretch">
+      <CardDensityProvider value="compact">
       <div
         className="grid flex-3 gap-2.5 @max-[736px]:grid-cols-1!"
         style={{ gridTemplateColumns: "1fr 1fr 1fr" }}
@@ -640,9 +706,11 @@ function MasNotasEdmTemplate({ region }: { region: Region }) {
             variant={slot.variant}
             gridArea=""
             block={region.blocks[i] ?? null}
+            mediaMode={resolveMediaMode(region)}
           />
         ))}
       </div>
+      </CardDensityProvider>
 
       <div className="flex flex-[1.3] flex-col overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#19191d] via-[#131316] to-[#0d0d10] p-4 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.65)]">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
@@ -689,6 +757,7 @@ function MasNotasEdmTemplate({ region }: { region: Region }) {
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -1039,6 +1108,13 @@ function SlotCell({
 
   const canQuickAddInstagram = !block && variant === "multimedia-reel";
 
+  // Per-article video mode: only offered when the region has 2+ articles with
+  // a playable video; with a single one the region selector is enough.
+  const region = layout?.layout.find((r) => r.id === regionId);
+  const showSlotMediaControls =
+    !!region && countArticleVideos(region) >= 2 && slotHasArticleVideo(region, slotIndex);
+  const slotMediaMode = blockMediaMode(block, mediaMode);
+
   return (
     <div
       ref={setNodeRef}
@@ -1056,10 +1132,18 @@ function SlotCell({
           bannerPreview={bannerPreview}
           onBannerPreviewChange={setBannerPreview}
           autoplay={autoplay}
-          mediaMode={mediaMode}
+          mediaMode={slotMediaMode}
         />
       ) : (
         <EmptySlotHint variant={variant} active={isDraggingSomething} isOver={isOver} />
+      )}
+      {showSlotMediaControls && (
+        <SlotMediaModeControl
+          regionId={regionId}
+          slotIndex={slotIndex}
+          current={slotMediaMode ?? "image"}
+          overridden={block?.type === "article" && !!block.mediaMode}
+        />
       )}
       {canQuickAddYoutube && (
         <YoutubeQuickInput
@@ -1405,18 +1489,6 @@ function SlotBlock({
     mediaMode ?? (autoplay === false ? "static" : "autoplay");
   const isAutoplay = resolvedMode === "autoplay";
 
-  const featuredEmbedParams =
-    isFeaturedYoutube && block.type === "multimedia" && block.videoId
-      ? new URLSearchParams({
-          autoplay: isAutoplay ? "1" : "0",
-          playsinline: "1",
-          rel: "0",
-          ...(isAutoplay
-            ? { mute: "1", loop: "1", playlist: block.videoId }
-            : {}),
-        }).toString()
-      : "";
-
   return (
     <div
       ref={setNodeRef}
@@ -1444,14 +1516,7 @@ function SlotBlock({
           <MultimediaReelCard item={block} />
         ) : isFeaturedYoutube && block.videoId ? (
           <div className="relative aspect-video w-full overflow-hidden bg-black">
-            <iframe
-              key={`${block.videoId}-${resolvedMode}`}
-              src={`https://www.youtube.com/embed/${block.videoId}?${featuredEmbedParams}`}
-              title={block.title || "Video destacado"}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              className="h-full w-full border-0"
-            />
+            <YoutubeIframe videoId={block.videoId} autoplay={isAutoplay} title={block.title || "Video destacado"} />
           </div>
         ) : (
           <div className="flex h-full flex-col bg-surface-accent">
@@ -1774,13 +1839,13 @@ function SlotArticleBody({
         />
       );
     case "main-left":
-      return <MainLeftArticle article={article} />;
+      return <MainLeftArticle article={article} mediaMode={mediaMode} />;
     case "main-right":
-      return <MainRightArticle article={article} />;
+      return <MainRightArticle article={article} mediaMode={mediaMode} />;
     case "secondary-photo":
-      return <SecondaryPhotoArticle article={article} />;
+      return <SecondaryPhotoArticle article={article} mediaMode={mediaMode} />;
     case "secondary-small":
-      return <SecondarySmallArticle article={article} />;
+      return <SecondarySmallArticle article={article} mediaMode={mediaMode} />;
     case "secondary-text":
       return <SecondaryTextArticle article={article} />;
     case "nota-edm":

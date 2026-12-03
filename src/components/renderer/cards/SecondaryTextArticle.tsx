@@ -1,5 +1,6 @@
 import type { ArticleBlock } from "../../../types/layout";
 import { getSectionColor } from "../../../lib/sectionColors";
+import ArticleAuthor from "./ArticleAuthor";
 
 interface Props {
   article: ArticleBlock;
@@ -25,10 +26,11 @@ export default function SecondaryTextArticle({ article }: Props) {
         {snapshot.title}
       </h2>
       {snapshot.descripcionDestacado && (
-        <p className="m-0 text-[15px] leading-tight text-[var(--text-secondary)]">
+        <p className="m-0 text-[15px] leading-tight text-neutral-600">
           {snapshot.descripcionDestacado}
         </p>
       )}
+      <ArticleAuthor author={snapshot.author} />
     </article>
   );
 }

@@ -1,9 +1,12 @@
 import { getSectionColor } from "../../../lib/sectionColors";
-import { pickImage } from "../../../lib/wpImage";
-import type { ArticleBlock } from "../../../types/layout";
+import ArticleMedia from "./ArticleMedia";
+import ArticleAuthor from "./ArticleAuthor";
+import { useCardDensity } from "./CardDensity";
+import type { ArticleBlock, MediaMode } from "../../../types/layout";
 
 interface Props {
   article: ArticleBlock;
+  mediaMode?: MediaMode;
 }
 
 function formatEdmDate(isoDate?: string | null): string | null {
@@ -17,29 +20,31 @@ function formatEdmDate(isoDate?: string | null): string | null {
   }).format(date);
 }
 
-export default function SecondarySmallArticle({ article }: Props) {
+export default function SecondarySmallArticle({ article, mediaMode }: Props) {
   const { snapshot } = article;
   const accent = getSectionColor(snapshot.categorySlug ?? snapshot.categoryName);
   const edition = snapshot.source === "edm" ? snapshot.categoryName : null;
   const formattedDate = formatEdmDate(snapshot.publishedAt);
+  // Compact (Más notas EDM): smaller excerpt/chips and tighter spacing.
+  // Title and author keep their size.
+  const compact = useCardDensity() === "compact";
 
   return (
     <article
       className="bg-white flex h-full flex-col shadow-[0_0_15px_0_rgba(0,0,0,0.10)]"
       style={{ borderTop: `3px solid ${accent}` }}
     >
-      {snapshot.imageUrl && (
-        <div className="w-full shrink-0 overflow-hidden h-[200px] bg-[--surface-secondary]">
-          <img
-            src={pickImage(snapshot, "medium", "medium_large")}
-            alt={snapshot.title}
-            className="h-full w-full object-cover"
-          />
-        </div>
-      )}
-      <div className="flex flex-col gap-[10px] p-[15px]">
+      <ArticleMedia
+        snapshot={snapshot}
+        mediaMode={mediaMode}
+        sizes={["medium", "medium_large"]}
+        boxClassName="w-full shrink-0 overflow-hidden aspect-video bg-[--surface-secondary]"
+      />
+      {/* flex-1 + author mt-auto: the author sits at the bottom of every card
+          in the row, so equal-height cards don't leave a gap under it. */}
+      <div className={`flex flex-1 flex-col ${compact ? "gap-1.5 p-3" : "gap-[10px] p-[15px]"}`}>
         {(edition || formattedDate) && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+          <div className={`flex flex-wrap items-center gap-1.5 font-medium ${compact ? "text-[10px]" : "text-[11px]"}`}>
             {edition && (
               <span className="rounded-full bg-[#e23b1a]/20 px-2 py-0.5 text-[#c93012]">
                 {edition}
@@ -50,14 +55,15 @@ export default function SecondarySmallArticle({ article }: Props) {
             )}
           </div>
         )}
-        <h2 className="font-agrandir font-['Agrandir',sans-serif] text-[18px] font-extrabold leading-tight text-gray-900 tracking-tight">
+        <h2 className="font-agrandir font-['Agrandir',sans-serif] text-[18px] font-extrabold leading-tight text-neutral-900 tracking-tight">
           {snapshot.title}
         </h2>
         {(snapshot.descripcionDestacado || snapshot.excerpt) && (
-          <p className="m-0 line-clamp-3 text-[15px] leading-tight">
+          <p className={`m-0 leading-tight text-neutral-600 ${compact ? "line-clamp-2 text-[13px]" : "line-clamp-3 text-[15px]"}`}>
             {snapshot.descripcionDestacado || snapshot.excerpt}
           </p>
         )}
+        <ArticleAuthor author={snapshot.author} />
       </div>
     </article>
   );

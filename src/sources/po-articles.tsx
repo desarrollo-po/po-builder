@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchGraphQL } from "../lib/graphql";
 import { sizesFromMediaDetails } from "../lib/wpImage";
+import { extractYoutubeId } from "../lib/youtube";
 import ArticleCard from "../components/sidebar/ArticleCard";
 import { useLayoutStore } from "../store/layoutStore";
 import { useArticleFilterStore } from "../store/articleFilterStore";
@@ -222,14 +223,6 @@ export function useRegions() {
   });
 }
 
-function extractFirstYoutubeId(html?: string | null): string | null {
-  if (!html) return null;
-  const match = html.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-  );
-  return match ? match[1] : null;
-}
-
 function buildRichExcerpt(content?: string | null, fallbackExcerpt?: string | null): string {
   if (content) {
     const cleanText = content
@@ -266,7 +259,7 @@ function toSnapshot(node: PoArticleNode): ArticleSnapshot {
     volanta: node.campos?.volanta ?? null,
     author: autoresNames.length > 0 ? autoresNames.join(", ") : null,
     source: "po",
-    youtubeVideoId: extractFirstYoutubeId(node.content),
+    youtubeVideoId: extractYoutubeId(node.content),
   };
 }
 

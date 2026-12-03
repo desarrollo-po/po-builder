@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ArticleBlock, MediaMode } from "../../../types/layout";
 import { pickImage } from "../../../lib/wpImage";
+import YoutubeIframe from "../YoutubeIframe";
+import { titleSizeClass } from "../../../lib/fitTitle";
 
 interface Props {
 	article: ArticleBlock;
@@ -76,35 +78,29 @@ const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 		};
 	}, [snapshot.title, snapshot.descripcionDestacado, snapshot.excerpt, snapshot.author]);
 
-	const embedParams = youtubeId
-		? new URLSearchParams({
-				autoplay: isAutoplay ? "1" : "0",
-				playsinline: "1",
-				rel: "0",
-				...(isAutoplay
-					? { mute: "1", loop: "1", playlist: youtubeId }
-					: {}),
-		  }).toString()
-		: "";
-
 	const bodyHtml = snapshot.excerpt || snapshot.descripcion || "";
+	// Title size follows its length (the excerpt below already fills the rest
+	// of the column via maxLines). Mobile keeps its fixed 22px.
+	const titleSize = titleSizeClass(
+		snapshot.title,
+		[
+			[45, "text-[38px] @[960px]:text-[42px]"],
+			[75, "text-[34px] @[960px]:text-[38px]"],
+			[105, "text-[30px] @[960px]:text-[34px]"],
+		],
+		"text-[27px] @[960px]:text-[30px]",
+		!!(snapshot.descripcionDestacado || bodyHtml),
+	);
 
 	return (
 		<article
-			className="@container flex flex-row @max-md:flex-col w-full h-auto @[768px]:aspect-[3.35/1] bg-gray-100 overflow-hidden group gap-6 @max-md:gap-0"
+			className="@container flex flex-row @max-md:flex-col w-full h-auto @[768px]:aspect-[3.35/1] bg-neutral-100 overflow-hidden group gap-6 @max-md:gap-0"
 		>
 			{/* Media izquierda (53%) */}
 			<div className="relative w-[53%] @max-md:w-full shrink-0 overflow-hidden bg-black">
 				{youtubeId ? (
 					<div className="relative aspect-video h-full w-full">
-						<iframe
-							key={`${youtubeId}-${resolvedMode}`}
-							src={`https://www.youtube.com/embed/${youtubeId}?${embedParams}`}
-							title={snapshot.title}
-							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-							allowFullScreen
-							className="h-full w-full border-0"
-						/>
+						<YoutubeIframe videoId={youtubeId} autoplay={isAutoplay} title={snapshot.title} />
 					</div>
 				) : (
 					snapshot.imageUrl && (
@@ -130,12 +126,12 @@ const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 							</span>
 						)}
 
-						<h2 className="font-agrandir font-['Agrandir',sans-serif] text-[34px] @[960px]:text-[38px] @max-md:text-[22px] font-extrabold leading-[1.08] text-gray-900 tracking-tight">
+						<h2 className={`font-agrandir font-['Agrandir',sans-serif] ${titleSize} @max-md:text-[22px] font-extrabold leading-[1.08] text-neutral-900 tracking-tight`}>
 							{snapshot.title}
 						</h2>
 
 						{snapshot.descripcionDestacado && (
-							<p className="text-[15px] @max-md:text-[13.5px] italic text-neutral-900 font-medium leading-snug">
+							<p className="text-[15px] @max-md:text-[13.5px] italic text-neutral-600 font-medium leading-snug">
 								{snapshot.descripcionDestacado}
 							</p>
 						)}
@@ -150,7 +146,7 @@ const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 								WebkitLineClamp: maxLines,
 								overflow: "hidden",
 							}}
-							className="text-[15px] @[960px]:text-[15.5px] @max-md:text-[13.5px] font-normal text-gray-700 leading-[1.38] [&>p]:m-0"
+							className="text-[15px] @[960px]:text-[15.5px] @max-md:text-[13.5px] font-normal text-neutral-600 leading-[1.38] [&>p]:m-0"
 							dangerouslySetInnerHTML={{ __html: bodyHtml }}
 						/>
 					)}
@@ -159,7 +155,7 @@ const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 				{snapshot.author && (
 					<div
 						ref={footerRef}
-						className="pt-2 mt-1.5 shrink-0 border-t border-gray-200/80 flex items-center text-[13px] @max-md:text-[12px] font-semibold text-neutral-900"
+						className="pt-2 mt-1.5 shrink-0 border-t border-neutral-200/80 flex items-center text-[13px] @max-md:text-[12px] font-semibold text-neutral-600"
 					>
 						<span>{snapshot.author}</span>
 					</div>

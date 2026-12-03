@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import type { ArticleBlock, Block, MediaMode, MultimediaBlock, SlotVariant } from "../../types/layout";
+import { blockMediaMode, type ArticleBlock, type Block, type MediaMode, type MultimediaBlock, type SlotVariant } from "../../types/layout";
+import YoutubeIframe from "./YoutubeIframe";
 import {
   BannerCard,
   CodeCard,
@@ -17,7 +18,7 @@ import {
 
 const ARTICLE_CARDS: Record<
   SlotVariant,
-  ComponentType<{ article: ArticleBlock }> | null
+  ComponentType<{ article: ArticleBlock; mediaMode?: MediaMode }> | null
 > = {
   "nota-principal": NotaPrincipal,
   "main-left": MainLeftArticle,
@@ -212,28 +213,9 @@ function YoutubeFeaturedEmbed({
     return <MultimediaYoutubeCard item={item} />;
   }
 
-  const params = new URLSearchParams({
-    autoplay: isAutoplay ? "1" : "0",
-    playsinline: "1",
-    rel: "0",
-  });
-
-  if (isAutoplay) {
-    params.set("mute", "1");
-    params.set("loop", "1");
-    params.set("playlist", item.videoId);
-  }
-
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-md bg-black shadow-sm">
-      <iframe
-        key={`${item.videoId}-${isAutoplay ? "autoplay" : "static"}`}
-        src={`https://www.youtube.com/embed/${item.videoId}?${params.toString()}`}
-        title={item.title || "Video destacado"}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-        className="h-full w-full border-0"
-      />
+      <YoutubeIframe videoId={item.videoId} autoplay={isAutoplay} title={item.title || "Video destacado"} />
     </div>
   );
 }
@@ -277,12 +259,14 @@ export default function BlockRenderer({
     return <MultimediaYoutubeCard item={block} />;
   }
 
+  const articleMode = blockMediaMode(block, mediaMode);
+
   if (variant === "nota-principal") {
     return (
       <NotaPrincipal
         article={block}
         autoplay={autoplay}
-        mediaMode={mediaMode}
+        mediaMode={articleMode}
       />
     );
   }
@@ -300,5 +284,5 @@ export default function BlockRenderer({
 
   const ArticleCard = ARTICLE_CARDS[variant];
   if (!ArticleCard) return null;
-  return <ArticleCard article={block} />;
+  return <ArticleCard article={block} mediaMode={articleMode} />;
 }

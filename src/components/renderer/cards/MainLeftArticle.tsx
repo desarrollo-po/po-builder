@@ -1,10 +1,14 @@
-import type { ArticleBlock } from "../../../types/layout";
+import type { ArticleBlock, MediaMode } from "../../../types/layout";
 import { getSectionColor } from "../../../lib/sectionColors";
-import { pickImage } from "../../../lib/wpImage";
+import ArticleMedia from "./ArticleMedia";
+import { titleSizeClass } from "../../../lib/fitTitle";
+import { useFitLines } from "../../../hooks/useFitLines";
+import ArticleAuthor from "./ArticleAuthor";
 
 interface Props {
   article: ArticleBlock;
   compact?: boolean;
+  mediaMode?: MediaMode;
 }
 
 function formatEdmDate(isoDate?: string | null): string | null {
@@ -18,11 +22,35 @@ function formatEdmDate(isoDate?: string | null): string | null {
   }).format(date);
 }
 
-export default function MainLeftArticle({ article, compact = false }: Props) {
+export default function MainLeftArticle({ article, compact = false, mediaMode }: Props) {
   const { snapshot } = article;
   const accent = getSectionColor(snapshot.categorySlug ?? snapshot.categoryName);
   const edition = snapshot.source === "edm" ? snapshot.categoryName : null;
   const formattedDate = formatEdmDate(snapshot.publishedAt);
+  // Both layouts (3 notas principales / compact in video destacado): title
+  // size follows its length (never clamped) and the summary fills whatever
+  // space the card has left. Compact matches the video's height, so the
+  // summary is what absorbs the difference.
+  const { slotRef, textRef, clampClass } = useFitLines();
+  const fillText = snapshot.excerpt || null;
+  const hasBody = !!(snapshot.descripcionDestacado || fillText);
+  const titleSize = compact
+    ? titleSizeClass(
+        snapshot.title,
+        [
+          [45, "text-[22px] @[736px]:text-[25px]"],
+          [75, "text-[20px] @[736px]:text-[23px]"],
+          [105, "text-[19px] @[736px]:text-[21px]"],
+        ],
+        "text-[17px] @[736px]:text-[19px]",
+        hasBody,
+      )
+    : titleSizeClass(
+        snapshot.title,
+        [[45, "text-[34px]"], [75, "text-[30px]"], [105, "text-[27px]"]],
+        "text-[24px]",
+        hasBody,
+      );
 
   return (
     <article
@@ -33,23 +61,19 @@ export default function MainLeftArticle({ article, compact = false }: Props) {
       }
       style={{ borderTop: `3px solid ${accent}` }}
     >
-      <div className="flex flex-col min-h-0 overflow-hidden">
-        {snapshot.imageUrl && (
-          <div
-            className={
-              compact
-                ? "w-full aspect-[21/9] shrink-0 overflow-hidden bg-neutral-100"
-                : "w-full h-[460px] @max-[512px]:h-auto @max-[512px]:flex-[1_1_55%] overflow-hidden"
-            }
-          >
-            <img
-              src={pickImage(snapshot, "medium_large", "large")}
-              alt={snapshot.title}
-              className="h-full w-full object-cover object-center"
-            />
-          </div>
-        )}
-        <div className="flex flex-col gap-1 p-3.5 min-h-0 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ArticleMedia
+          snapshot={snapshot}
+          mediaMode={mediaMode}
+          sizes={["medium_large", "large"]}
+          boxClassName={
+            compact
+              ? "w-full aspect-[21/9] shrink-0 overflow-hidden bg-neutral-100"
+              : "w-full h-[460px] @max-[512px]:h-auto @max-[512px]:flex-[1_1_55%] overflow-hidden"
+          }
+          imgClassName="h-full w-full object-cover object-center"
+        />
+        <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden p-3.5">
           {(edition || formattedDate || snapshot.volanta) && (
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               {edition && (
@@ -75,8 +99,8 @@ export default function MainLeftArticle({ article, compact = false }: Props) {
           <h2
             className={
               compact
-                ? "font-agrandir font-['Agrandir',sans-serif] m-0 text-[19px] @[736px]:text-[21px] font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)] line-clamp-2 shrink-0"
-                : "font-agrandir font-['Agrandir',sans-serif] m-0 text-[30px] @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-extrabold leading-[1.2] text-[var(--text-primary)]"
+                ? `font-agrandir font-['Agrandir',sans-serif] m-0 ${titleSize} font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)] shrink-0`
+                : `font-agrandir font-['Agrandir',sans-serif] m-0 ${titleSize} @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-extrabold leading-[1.2] text-[var(--text-primary)]`
             }
           >
             {snapshot.title}
@@ -85,21 +109,27 @@ export default function MainLeftArticle({ article, compact = false }: Props) {
             <span
               className={
                 compact
-                  ? "text-[13.5px] font-light leading-snug text-neutral-700 line-clamp-1"
-                  : "text-[16px] font-extralight leading-tight"
+                  ? "text-[13.5px] font-light leading-snug text-neutral-600 line-clamp-1"
+                  : "text-[16px] font-extralight leading-tight text-neutral-600 line-clamp-3"
               }
             >
               {snapshot.descripcionDestacado}
             </span>
           )}
+          {fillText && (
+            <div ref={slotRef} className="mt-1 min-h-0 flex-1 overflow-hidden [contain:size]">
+              <p
+                ref={textRef}
+                className={`m-0 text-neutral-600 ${compact ? "text-[13.5px] font-light leading-snug" : "text-[16px] font-extralight leading-tight"} ${clampClass}`}
+              >
+                {fillText}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
-      {snapshot.author && (
-        <div className="mt-auto px-3.5 py-2 border-t border-gray-100 bg-white text-[12px] font-semibold text-neutral-800 shrink-0">
-          {snapshot.author}
-        </div>
-      )}
+      <ArticleAuthor author={snapshot.author} className="bg-white px-3.5 py-2" />
     </article>
   );
 }

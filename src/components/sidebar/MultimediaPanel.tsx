@@ -2,13 +2,8 @@ import { useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { useTapPlaceStore } from "../../store/tapPlaceStore";
 import type { MultimediaBlock } from "../../types/layout";
+import { extractYoutubeId } from "../../lib/youtube";
 
-function extractYoutubeId(url: string): string | undefined {
-  const match = url.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-  );
-  return match?.[1];
-}
 
 const ACCENT_COLORS = [
   { label: "Gris editorial", value: "#3d4451" },
@@ -25,7 +20,7 @@ export default function MultimediaPanel() {
   const [customThumb, setCustomThumb] = useState("");
   const [accentColor, setAccentColor] = useState("#3d4451");
 
-  const videoId = platform === "youtube" ? extractYoutubeId(url) : undefined;
+  const videoId = (platform === "youtube" && extractYoutubeId(url)) || undefined;
   const thumbnailUrl =
     customThumb.trim() ||
     (videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : "");

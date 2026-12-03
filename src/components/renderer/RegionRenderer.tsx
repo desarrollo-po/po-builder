@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { TEMPLATE_SPECS, TEMPLATE_MOBILE_BREAKPOINT, codeColumnWidthsFor, type ArticleBlock, type Region } from "../../types/layout";
+import { TEMPLATE_SPECS, TEMPLATE_MOBILE_BREAKPOINT, codeColumnWidthsFor, resolveMediaMode, type ArticleBlock, type Region } from "../../types/layout";
 import { edmArticles } from "../../sources/edm-articles";
 import BlockRenderer from "./BlockRenderer";
+import { CardDensityProvider } from "./cards/CardDensity";
 import YoutubeCarouselSection from "./YoutubeCarouselSection";
 import logoEdm from "../../assets/logo-edm.svg";
 
@@ -84,7 +85,7 @@ export default function RegionRenderer({ region }: Props) {
             block={region.blocks[slotIndex] ?? null}
             variant={slot.variant}
             autoplay={region.autoplay}
-            mediaMode={region.mediaMode}
+            mediaMode={resolveMediaMode(region)}
           />
         </div>
       ))}
@@ -220,16 +221,18 @@ function MasNotasEdmRender({ region }: { region: Region }) {
       data-region-template={region.template}
       className="flex flex-col gap-[18px] @[736px]:flex-row @[736px]:items-stretch"
     >
+      <CardDensityProvider value="compact">
       <div
         className="grid flex-[3] gap-[18px] @max-[736px]:grid-cols-1!"
         style={{ gridTemplateColumns: "1fr 1fr 1fr" }}
       >
         {leftSlots.map((slot, i) => (
           <div key={i}>
-            <BlockRenderer block={region.blocks[i] ?? null} variant={slot.variant} />
+            <BlockRenderer block={region.blocks[i] ?? null} variant={slot.variant} mediaMode={resolveMediaMode(region)} />
           </div>
         ))}
       </div>
+      </CardDensityProvider>
 
       <div className="flex flex-[1.3] flex-col overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#19191d] via-[#131316] to-[#0d0d10] p-4 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.65)]">
         <div className="mb-3 flex shrink-0 items-center justify-between gap-2 px-1">
@@ -444,6 +447,7 @@ function CodeRegionRender({ region }: { region: Region }) {
 
 function CuadriculaRender({ region }: { region: Region }) {
   const spec = TEMPLATE_SPECS.cuadricula;
+  const mediaMode = resolveMediaMode(region);
   const articleSlots = spec.slots.slice(0, 4);
   const bannerSlots = spec.slots.slice(4, 6);
   // Desktop: two equal rows (1fr 1fr) sized by the article cards; each banner
@@ -458,20 +462,20 @@ function CuadriculaRender({ region }: { region: Region }) {
       className="grid grid-cols-[1fr_1fr_300px] gap-[18px] @[736px]:grid-rows-[1fr_1fr] @max-[736px]:grid-cols-1!"
     >
       <div className="min-w-0">
-        <BlockRenderer block={region.blocks[0] ?? null} variant={articleSlots[0].variant} />
+        <BlockRenderer block={region.blocks[0] ?? null} variant={articleSlots[0].variant} mediaMode={mediaMode} />
       </div>
       <div className="min-w-0">
-        <BlockRenderer block={region.blocks[1] ?? null} variant={articleSlots[1].variant} />
+        <BlockRenderer block={region.blocks[1] ?? null} variant={articleSlots[1].variant} mediaMode={mediaMode} />
       </div>
       <div className={bannerCell}>
         <BlockRenderer block={region.blocks[4] ?? null} variant={bannerSlots[0].variant} />
       </div>
 
       <div className="min-w-0">
-        <BlockRenderer block={region.blocks[2] ?? null} variant={articleSlots[2].variant} />
+        <BlockRenderer block={region.blocks[2] ?? null} variant={articleSlots[2].variant} mediaMode={mediaMode} />
       </div>
       <div className="min-w-0">
-        <BlockRenderer block={region.blocks[3] ?? null} variant={articleSlots[3].variant} />
+        <BlockRenderer block={region.blocks[3] ?? null} variant={articleSlots[3].variant} mediaMode={mediaMode} />
       </div>
       <div className={bannerCell}>
         <BlockRenderer block={region.blocks[5] ?? null} variant={bannerSlots[1].variant} />

@@ -55,6 +55,7 @@ interface LayoutState {
   setCodeColumnWidths: (regionId: string, widths: number[]) => void;
   setRegionAutoplay: (regionId: string, autoplay: boolean) => void;
   setRegionMediaMode: (regionId: string, mediaMode: MediaMode) => void;
+  setSlotMediaMode: (regionId: string, slotIndex: number, mediaMode: MediaMode) => void;
   updateMetadata: (patch: Partial<Pick<PageLayout, "title" | "meta_description" | "og_image_url">>) => void;
 
   save: () => Promise<{ success: boolean; error?: string }>;
@@ -311,9 +312,28 @@ export const useLayoutStore = create<LayoutState>()(
                     ...r,
                     mediaMode,
                     autoplay: mediaMode === "autoplay",
+                    // Region mode means "all of them": drop per-article overrides.
+                    blocks: r.blocks.map((b) => {
+                      if (b?.type !== "article" || !b.mediaMode) return b;
+                      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                      const { mediaMode: _override, ...rest } = b;
+                      return rest;
+                    }),
                   }
                 : r,
             ),
+          ),
+
+        setSlotMediaMode: (regionId, slotIndex, mediaMode) =>
+          updateRegions((regions) =>
+            regions.map((r) => {
+              if (r.id !== regionId) return r;
+              const block = r.blocks[slotIndex];
+              if (block?.type !== "article") return r;
+              const blocks = [...r.blocks];
+              blocks[slotIndex] = { ...block, mediaMode };
+              return { ...r, blocks };
+            }),
           ),
 
         updateMetadata: (patch) => {
