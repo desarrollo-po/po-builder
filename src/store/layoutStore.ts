@@ -50,7 +50,6 @@ interface LayoutState {
     imageUrlMobile: string | null,
   ) => void;
   updateCodeHtml: (regionId: string, slotIndex: number, html: string) => void;
-  setBannerHeight: (regionId: string, idx: 0 | 1, height: number) => void;
   setCodeColumns: (regionId: string, count: number) => void;
   removeCodeColumn: (regionId: string, slotIndex: number) => void;
   setCodeColumnWidths: (regionId: string, widths: number[]) => void;
@@ -262,18 +261,6 @@ export const useLayoutStore = create<LayoutState>()(
               return { ...r, blocks };
             }),
           ),
-
-        setBannerHeight: (regionId, idx, height) => {
-          const clamped = Math.min(800, Math.max(80, height));
-          updateRegions((regions) =>
-            regions.map((r) => {
-              if (r.id !== regionId) return r;
-              const next: [number, number] = [...(r.bannerHeights ?? [200, 200])] as [number, number];
-              next[idx] = clamped;
-              return { ...r, bannerHeights: next };
-            }),
-          );
-        },
 
         setCodeColumns: (regionId, count) => {
           const clamped = Math.min(4, Math.max(1, count));

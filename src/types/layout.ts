@@ -69,7 +69,6 @@ export interface Region {
   template: TemplateId;
   order: number;
   blocks: (Block | null)[];
-  bannerHeights?: [number, number];
   codeColumns?: number;
   codeColumnWidths?: number[];
   autoplay?: boolean;

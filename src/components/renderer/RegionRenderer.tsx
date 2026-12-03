@@ -444,14 +444,18 @@ function CodeRegionRender({ region }: { region: Region }) {
 
 function CuadriculaRender({ region }: { region: Region }) {
   const spec = TEMPLATE_SPECS.cuadricula;
-  const heights = region.bannerHeights ?? [220, 220];
   const articleSlots = spec.slots.slice(0, 4);
   const bannerSlots = spec.slots.slice(4, 6);
+  // Desktop: two equal rows (1fr 1fr) sized by the article cards; each banner
+  // fills its row. [contain:size] keeps the banner image from driving row
+  // height, so both banners always come out the same size.
+  const bannerCell =
+    "min-w-0 overflow-hidden [&>*]:w-full [&_img]:h-auto [&_img]:w-full @[736px]:[contain:size] @[736px]:[&>*]:h-full @[736px]:[&_img]:h-full @[736px]:[&_img]:object-cover";
 
   return (
     <section
       data-region-template={region.template}
-      className="grid grid-cols-[1fr_1fr_300px] gap-[18px] @max-[736px]:grid-cols-1!"
+      className="grid grid-cols-[1fr_1fr_300px] gap-[18px] @[736px]:grid-rows-[1fr_1fr] @max-[736px]:grid-cols-1!"
     >
       <div className="min-w-0">
         <BlockRenderer block={region.blocks[0] ?? null} variant={articleSlots[0].variant} />
@@ -459,10 +463,7 @@ function CuadriculaRender({ region }: { region: Region }) {
       <div className="min-w-0">
         <BlockRenderer block={region.blocks[1] ?? null} variant={articleSlots[1].variant} />
       </div>
-      <div
-        style={{ "--banner-h": `${heights[0]}px` } as CSSProperties}
-        className="min-w-0 overflow-hidden @[736px]:h-[var(--banner-h)] @[736px]:self-start [&>*]:w-full [&_img]:h-auto [&_img]:w-full @[736px]:[&>*]:h-full @[736px]:[&_img]:h-full @[736px]:[&_img]:object-cover"
-      >
+      <div className={bannerCell}>
         <BlockRenderer block={region.blocks[4] ?? null} variant={bannerSlots[0].variant} />
       </div>
 
@@ -472,7 +473,7 @@ function CuadriculaRender({ region }: { region: Region }) {
       <div className="min-w-0">
         <BlockRenderer block={region.blocks[3] ?? null} variant={articleSlots[3].variant} />
       </div>
-      <div className="min-w-0 overflow-hidden @[736px]:h-full [&>*]:w-full [&_img]:h-auto [&_img]:w-full @[736px]:[&>*]:h-full @[736px]:[&_img]:h-full @[736px]:[&_img]:object-cover">
+      <div className={bannerCell}>
         <BlockRenderer block={region.blocks[5] ?? null} variant={bannerSlots[1].variant} />
       </div>
     </section>

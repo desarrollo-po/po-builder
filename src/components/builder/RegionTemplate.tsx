@@ -558,64 +558,29 @@ function AutoMultimediaBar({
 }
 
 function CuadriculaTemplate({ region }: { region: Region }) {
-  const setBannerHeight = useLayoutStore((s) => s.setBannerHeight);
-  const heights = region.bannerHeights ?? [200, 200];
-
   const spec = TEMPLATE_SPECS.cuadricula;
   const articleSlots = spec.slots.slice(0, 4);
   const bannerSlots = spec.slots.slice(4, 6);
 
+  // Mirrors CuadriculaRender: banners split the article grid's height into
+  // two equal rows. [contain:size] stops the banner image from driving row
+  // height, so both banners always match.
   return (
     <div className="flex min-h-[120px] flex-col gap-2.5 @[512px]:flex-row @[512px]:items-stretch">
-      <div
-        className="grid flex-2 gap-2.5 @max-[512px]:grid-cols-1!"
-        style={{ gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr" }}
-      >
+      <div className="grid flex-2 grid-cols-2 grid-rows-[1fr_1fr] gap-2.5 @max-[512px]:grid-cols-1!">
         {articleSlots.map((slot, i) => (
           <SlotCell key={i} regionId={region.id} slotIndex={i} variant={slot.variant} gridArea="" block={region.blocks[i]} />
         ))}
       </div>
 
-      <div className="flex flex-1 flex-col @max-md:gap-2.5">
-        <div style={{ height: heights[0] }} className="min-h-[80px] shrink-0 overflow-hidden">
-          <SlotCell regionId={region.id} slotIndex={4} variant={bannerSlots[0].variant} gridArea="" block={region.blocks[4]} fullSize />
-        </div>
-        <BannerResizeHandle height={heights[0]} onResize={(h) => setBannerHeight(region.id, 0, h)} />
-        <div style={{ height: heights[1] }} className="min-h-[80px] shrink-0 overflow-hidden">
-          <SlotCell regionId={region.id} slotIndex={5} variant={bannerSlots[1].variant} gridArea="" block={region.blocks[5]} fullSize />
-        </div>
-        <BannerResizeHandle height={heights[1]} onResize={(h) => setBannerHeight(region.id, 1, h)} />
+      <div className="grid flex-1 grid-rows-[1fr_1fr] gap-2.5">
+        {bannerSlots.map((slot, i) => (
+          <div key={i} className="h-[200px] min-h-0 overflow-hidden @[512px]:h-auto @[512px]:min-h-[140px] @[512px]:[contain:size]">
+            <SlotCell regionId={region.id} slotIndex={4 + i} variant={slot.variant} gridArea="" block={region.blocks[4 + i]} fullSize />
+          </div>
+        ))}
       </div>
     </div>
-  );
-}
-
-function BannerResizeHandle({ height, onResize }: { height: number; onResize: (h: number) => void }) {
-  const drag = useRef({ active: false, startY: 0, startH: 0 });
-
-  return (
-    <div
-      className="h-[6px] shrink-0 cursor-row-resize bg-surface-inset transition hover:bg-accent-primary @max-md:hidden"
-      title="Arrastrar para redimensionar"
-      onPointerDown={(e) => {
-        e.preventDefault(); e.stopPropagation();
-        drag.current = { active: true, startY: e.clientY, startH: height };
-        (e.target as Element).setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        if (!drag.current.active) return;
-        const next = Math.min(800, Math.max(80, drag.current.startH + e.clientY - drag.current.startY));
-        onResize(next);
-      }}
-      onPointerUp={(e) => {
-        drag.current.active = false;
-        (e.target as Element).releasePointerCapture(e.pointerId);
-      }}
-      onPointerCancel={(e) => {
-        drag.current.active = false;
-        (e.target as Element).releasePointerCapture(e.pointerId);
-      }}
-    />
   );
 }
 
