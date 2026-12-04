@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { TEMPLATE_SPECS, TEMPLATE_MOBILE_BREAKPOINT, codeColumnWidthsFor, resolveMediaMode, type ArticleBlock, type Region } from "../../types/layout";
+import { TEMPLATE_SPECS, TEMPLATE_MOBILE_BREAKPOINT, codeColumnWidthsFor, resolveMediaMode, resolveReelSide, instagramNotaSlots, blockMediaMode, type ArticleBlock, type Region } from "../../types/layout";
 import { edmArticles } from "../../sources/edm-articles";
 import BlockRenderer from "./BlockRenderer";
 import { CardDensityProvider } from "./cards/CardDensity";
 import YoutubeCarouselSection from "./YoutubeCarouselSection";
+import InstagramNotaLayout, { InstagramNotaArticle } from "./InstagramNotaLayout";
+import { InstagramNotaReel } from "./cards";
 import logoEdm from "../../assets/logo-edm.svg";
 
 interface Props {
@@ -57,6 +59,9 @@ export default function RegionRenderer({ region }: Props) {
   }
   if (region.template === "video-destacado") {
     return <VideoDestacadoRender region={region} />;
+  }
+  if (region.template === "instagram-nota") {
+    return <InstagramNotaRender region={region} />;
   }
 
   const spec = TEMPLATE_SPECS[region.template];
@@ -157,6 +162,20 @@ function VideoDestacadoRender({ region }: { region: Region }) {
       </div>
     </section>
   );
+}
+
+function InstagramNotaRender({ region }: { region: Region }) {
+  const { reels, notas } = instagramNotaSlots(region);
+  const mode = resolveMediaMode(region);
+  const reelNodes = reels.map((i) => {
+    const b = region.blocks[i];
+    return b?.type === "multimedia" ? <InstagramNotaReel item={b} mode={mode} /> : null;
+  });
+  const notaNodes = notas.map((i) => {
+    const b = region.blocks[i];
+    return b?.type === "article" ? <InstagramNotaArticle article={b} large={notas.length === 1} mediaMode={blockMediaMode(b, mode)} /> : null;
+  });
+  return <InstagramNotaLayout reelSide={resolveReelSide(region)} reels={reelNodes} notas={notaNodes} />;
 }
 
 function InstagramReelsRender({ region }: { region: Region }) {

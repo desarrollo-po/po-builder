@@ -34,6 +34,9 @@ const ARTICLE_CARDS: Record<
   "multimedia-youtube": null,
   "video-destacado-primary": null,
   "video-destacado-secondary": MainLeftArticle,
+  // Rendered by InstagramNotaLayout, which knows the region's notaStyle.
+  "instagram-nota-reel": null,
+  "instagram-nota-article": null,
 };
 
 function getSnapshotImageUrl(snapshot: ArticleBlock["snapshot"]): string {

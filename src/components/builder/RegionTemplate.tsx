@@ -19,15 +19,21 @@ import {
   countArticleVideos,
   slotHasArticleVideo,
   blockMediaMode,
+  resolveReelSide,
+  resolveInstagramFormat,
+  instagramNotaSlots,
   type ArticleBlock,
   type BannerBlock,
   type CodeBlock,
   type Block,
   type MediaMode,
   type MultimediaBlock,
+  type InstagramNotaFormat,
   type Region,
+  type ReelSide,
   type SlotVariant,
 } from "../../types/layout";
+import InstagramNotaLayout, { InstagramNotaArticle } from "../renderer/InstagramNotaLayout";
 import logoEdm from "../../assets/logo-edm.svg";
 import YoutubeIframe from "../renderer/YoutubeIframe";
 import { extractYoutubeId } from "../../lib/youtube";
@@ -35,6 +41,7 @@ import { CardDensityProvider } from "../renderer/cards/CardDensity";
 import {
   MainLeftArticle,
   MainRightArticle,
+  InstagramNotaReel,
   MultimediaReelCard,
   NotaEDM,
   NotaEDMVertical,
@@ -247,6 +254,9 @@ export default function RegionTemplate({ region }: Props) {
   if (region.template === "multimedia-reels") {
     return <InstagramReelsTemplate region={region} />;
   }
+  if (region.template === "instagram-nota") {
+    return <InstagramNotaTemplate region={region} />;
+  }
 
   const spec = TEMPLATE_SPECS[region.template];
   const breakpoint = TEMPLATE_MOBILE_BREAKPOINT[region.template];
@@ -336,16 +346,105 @@ function InstagramReelsTemplate({ region }: { region: Region }) {
   );
 }
 
+function InstagramNotaTemplate({ region }: { region: Region }) {
+  const setRegionInstagramNota = useLayoutStore((s) => s.setRegionInstagramNota);
+  const reelSide = resolveReelSide(region);
+  const format = resolveInstagramFormat(region);
+  const { reels, notas } = instagramNotaSlots(region);
+  const cell = (slotIndex: number, fullSize: boolean) => (
+    <SlotCell
+      regionId={region.id}
+      slotIndex={slotIndex}
+      variant={TEMPLATE_SPECS["instagram-nota"].slots[slotIndex].variant}
+      gridArea=""
+      block={region.blocks[slotIndex] ?? null}
+      gridAreaResetClass=""
+      fullSize={fullSize}
+      mediaMode={resolveMediaMode(region)}
+    />
+  );
+
+  return (
+    <div>
+      <MediaModeControls region={region} label="Videos (reels y notas con video):" showImageOption imageLabel="Foto (miniatura)" />
+      <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border border-surface-inset bg-white px-3 py-1.5 text-xs">
+        <OptionGroup
+          label="Formato:"
+          value={format}
+          options={INSTAGRAM_FORMAT_OPTIONS}
+          onChange={(instagramFormat) => setRegionInstagramNota(region.id, { instagramFormat })}
+        />
+        <OptionGroup
+          label="Reels a la:"
+          value={reelSide}
+          options={REEL_SIDE_OPTIONS}
+          onChange={(side) => setRegionInstagramNota(region.id, { reelSide: side })}
+        />
+      </div>
+      <InstagramNotaLayout
+        reelSide={reelSide}
+        reels={reels.map((i) => cell(i, false))}
+        notas={notas.map((i) => cell(i, true))}
+      />
+    </div>
+  );
+}
+
+function OptionGroup<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="font-semibold text-text-secondary">{label}</span>
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(opt.value)}
+          className={`cursor-pointer rounded px-2.5 py-1 text-[11px] font-semibold transition ${
+            value === opt.value
+              ? "bg-[#9C0015] text-white"
+              : "bg-surface-base text-text-secondary hover:bg-surface-accent"
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const INSTAGRAM_FORMAT_OPTIONS: { value: InstagramNotaFormat; label: string }[] = [
+  { value: "1-1", label: "1 reel + 1 nota" },
+  { value: "1-2", label: "1 reel + 2 notas" },
+  { value: "2-1", label: "2 reels + 1 nota" },
+];
+
+const REEL_SIDE_OPTIONS: { value: ReelSide; label: string }[] = [
+  { value: "left", label: "Izquierda" },
+  { value: "right", label: "Derecha" },
+];
+
 // Region-level video mode. Applies to every article in the region that has a
 // YouTube video (and to the primary video in video-destacado).
 function MediaModeControls({
   region,
   label,
   showImageOption = false,
+  imageLabel = "Foto del artículo",
 }: {
   region: Region;
   label: string;
   showImageOption?: boolean;
+  imageLabel?: string;
 }) {
   const setRegionMediaMode = useLayoutStore((s) => s.setRegionMediaMode);
   const currentMode = resolveMediaMode(region);
@@ -394,7 +493,7 @@ function MediaModeControls({
                 : "bg-surface-base text-text-secondary hover:bg-surface-accent"
             }`}
           >
-            Foto del artículo
+            {imageLabel}
           </button>
         )}
       </div>
@@ -1071,7 +1170,7 @@ function SlotCell({
   const isDropTarget = isOver && !isSourceOfActiveSlot;
   const looksEmpty = !block || (isBannerMobileTarget && block.type === "banner" && !block.imageUrlMobile);
   const isEdmDarkCard = variant === "nota-edm" || variant === "nota-edm-vertical";
-  const isFilledReelCard = !!block && variant === "multimedia-reel";
+  const isFilledReelCard = !!block && (variant === "multimedia-reel" || variant === "instagram-nota-reel");
 
   const stateClass = isDropTarget || isArmedTarget
     ? `${isEdmDarkCard ? "rounded-xl" : ""} border-2 border-accent-primary bg-accent-light ring-2 ring-accent-primary/40`
@@ -1106,7 +1205,7 @@ function SlotCell({
       variant === "video-destacado-secondary" ||
       variant === "multimedia-youtube");
 
-  const canQuickAddInstagram = !block && variant === "multimedia-reel";
+  const canQuickAddInstagram = !block && (variant === "multimedia-reel" || variant === "instagram-nota-reel");
 
   // Per-article video mode: only offered when the region has 2+ articles with
   // a playable video; with a single one the region selector is enough.
@@ -1383,6 +1482,10 @@ function minHeightClassFor(variant: SlotVariant): string {
     case "video-destacado-primary":
     case "video-destacado-secondary":
       return "min-h-[220px]";
+    case "instagram-nota-reel":
+      return "min-h-[480px]";
+    case "instagram-nota-article":
+      return "min-h-[220px]";
   }
 }
 
@@ -1436,6 +1539,10 @@ function variantLabel(variant: SlotVariant): string {
       return "Video principal";
     case "video-destacado-secondary":
       return "Nota o segundo video";
+    case "instagram-nota-reel":
+      return "Reel de Instagram";
+    case "instagram-nota-article":
+      return "Nota";
   }
 }
 
@@ -1443,6 +1550,7 @@ function emptyHintForVariant(variant: SlotVariant, isDragging: boolean): string 
   if (!isDragging) return "Slot vacío";
   if (variant === "code") return "Soltar nota, banner o código aquí";
   if (variant === "video-destacado-secondary") return "Soltar nota o video aquí";
+  if (variant === "instagram-nota-reel") return "Soltar reel de Instagram aquí";
   if (
     variant === "multimedia-reel" ||
     variant === "multimedia-youtube" ||
@@ -1475,6 +1583,11 @@ function SlotBlock({
   mediaMode,
 }: SlotBlockProps) {
   const clearSlot = useLayoutStore((s) => s.clearSlot);
+  // instagram-nota with two notes: they sit side by side, so compact titles.
+  const twoNotas = useLayoutStore((s) => {
+    const r = s.layout?.layout.find((x) => x.id === regionId);
+    return r?.template === "instagram-nota" && resolveInstagramFormat(r) === "1-2";
+  });
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `slot-article:${regionId}:${slotIndex}`,
     data: { kind: "slot-article", regionId, slotIndex },
@@ -1502,6 +1615,7 @@ function SlotBlock({
           article={block}
           autoplay={autoplay}
           mediaMode={mediaMode}
+          largeTitle={!twoNotas}
         />
       ) : block.type === "banner" ? (
         <SlotBannerBody
@@ -1512,7 +1626,9 @@ function SlotBlock({
           onPreviewChange={onBannerPreviewChange}
         />
       ) : block.type === "multimedia" ? (
-        variant === "multimedia-reel" || block.platform === "instagram" ? (
+        variant === "instagram-nota-reel" ? (
+          <InstagramNotaReel item={block} mode={resolvedMode} interactive={false} />
+        ) : variant === "multimedia-reel" || block.platform === "instagram" ? (
           <MultimediaReelCard item={block} />
         ) : isFeaturedYoutube && block.videoId ? (
           <div className="relative aspect-video w-full overflow-hidden bg-black">
@@ -1823,11 +1939,13 @@ function SlotArticleBody({
   article,
   autoplay = true,
   mediaMode,
+  largeTitle = true,
 }: {
   variant: SlotVariant;
   article: ArticleBlock;
   autoplay?: boolean;
   mediaMode?: MediaMode;
+  largeTitle?: boolean;
 }) {
   switch (variant) {
     case "nota-principal":
@@ -1858,10 +1976,13 @@ function SlotArticleBody({
       }
       return <MainLeftArticle article={article} compact />;
     }
+    case "instagram-nota-article":
+      return <InstagramNotaArticle article={article} large={largeTitle} mediaMode={mediaMode} />;
     case "banner":
     case "multimedia-reel":
     case "multimedia-youtube":
     case "video-destacado-primary":
+    case "instagram-nota-reel":
       return null;
     case "code": {
       if (article.snapshot.source === "edm") {

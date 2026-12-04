@@ -7,8 +7,10 @@ import type {
   Block,
   TemplateId,
   MediaMode,
+  InstagramNotaFormat,
+  ReelSide,
 } from "../types/layout";
-import { TEMPLATE_SPECS } from "../types/layout";
+import { TEMPLATE_SPECS, requiredSlotIndexes } from "../types/layout";
 import { saveLayout, publishLayout, loadLayout } from "../lib/supabase";
 
 interface LayoutState {
@@ -56,6 +58,10 @@ interface LayoutState {
   setRegionAutoplay: (regionId: string, autoplay: boolean) => void;
   setRegionMediaMode: (regionId: string, mediaMode: MediaMode) => void;
   setSlotMediaMode: (regionId: string, slotIndex: number, mediaMode: MediaMode) => void;
+  setRegionInstagramNota: (
+    regionId: string,
+    patch: { reelSide?: ReelSide; instagramFormat?: InstagramNotaFormat },
+  ) => void;
   updateMetadata: (patch: Partial<Pick<PageLayout, "title" | "meta_description" | "og_image_url">>) => void;
 
   save: () => Promise<{ success: boolean; error?: string }>;
@@ -120,6 +126,9 @@ function createRegion(template: TemplateId): Region {
     blocks: Array.from({ length: spec.slotsCount }, () => null),
     ...(template === "video-destacado" ? { autoplay: true, mediaMode: "autoplay" as const } : {}),
     ...(template === "nota-principal" ? { autoplay: true, mediaMode: "autoplay" as const } : {}),
+    ...(template === "instagram-nota"
+      ? { autoplay: true, mediaMode: "autoplay" as const, reelSide: "left" as const, instagramFormat: "1-1" as const }
+      : {}),
   };
 }
 
@@ -336,6 +345,11 @@ export const useLayoutStore = create<LayoutState>()(
             }),
           ),
 
+        setRegionInstagramNota: (regionId, patch) =>
+          updateRegions((regions) =>
+            regions.map((r) => (r.id === regionId ? { ...r, ...patch } : r)),
+          ),
+
         updateMetadata: (patch) => {
           const state = get();
           if (!state.layout) return;
@@ -461,14 +475,11 @@ export const useLayoutStore = create<LayoutState>()(
           const state = get();
           if (!state.layout) return { success: false, error: "No layout loaded" };
 
-          const incomplete = state.layout.layout.filter((r) => {
-            const spec = TEMPLATE_SPECS[r.template];
-            return r.blocks.some(
-              (b) =>
-                (!spec.optionalSlots && b === null) ||
-                (b?.type === "banner" && (!b.imageUrl || !b.linkUrl.trim())),
-            );
-          });
+          const incomplete = state.layout.layout.filter(
+            (r) =>
+              requiredSlotIndexes(r).some((i) => !r.blocks[i]) ||
+              r.blocks.some((b) => b?.type === "banner" && (!b.imageUrl || !b.linkUrl.trim())),
+          );
           if (incomplete.length > 0) {
             const names = incomplete
               .map((r) => TEMPLATE_SPECS[r.template].label)

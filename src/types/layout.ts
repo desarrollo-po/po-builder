@@ -31,7 +31,8 @@ export type TemplateId =
   | "code-region"
   | "multimedia-reels"
   | "multimedia-youtube"
-  | "video-destacado";
+  | "video-destacado"
+  | "instagram-nota";
 
 export type SlotVariant =
   | "nota-principal"
@@ -47,7 +48,13 @@ export type SlotVariant =
   | "multimedia-reel"
   | "multimedia-youtube"
   | "video-destacado-primary"
-  | "video-destacado-secondary";
+  | "video-destacado-secondary"
+  | "instagram-nota-reel"
+  | "instagram-nota-article";
+
+export type ReelSide = "left" | "right";
+// instagram-nota formats: reels + notes.
+export type InstagramNotaFormat = "1-1" | "1-2" | "2-1";
 
 export interface SlotSpec {
   variant: SlotVariant;
@@ -73,6 +80,10 @@ export interface Region {
   codeColumnWidths?: number[];
   autoplay?: boolean;
   mediaMode?: MediaMode;
+  // instagram-nota only: which side the reels sit on and how many reels and
+  // notes it shows.
+  reelSide?: ReelSide;
+  instagramFormat?: InstagramNotaFormat;
 }
 
 export interface ArticleBlock {
@@ -146,6 +157,7 @@ export const TEMPLATE_MOBILE_BREAKPOINT: Partial<Record<TemplateId, number>> = {
   "tres-notas-secundarias": 736,
   "mas-notas-edm": 736,
   "video-destacado": 736,
+  "instagram-nota": 736,
   "cuatro-notas-secundarias": 700,
   "cuatro-notas-sin-foto": 700,
   "multimedia-reels": 900,
@@ -362,6 +374,20 @@ export const TEMPLATE_SPECS: Record<TemplateId, TemplateSpec> = {
       { variant: "video-destacado-secondary", gridArea: "companion" },
     ],
   },
+  // Slots: 0 reel, 1 note, 2 second note, 3 second reel. Which ones are used
+  // depends on the region's instagramFormat (see instagramNotaSlots).
+  "instagram-nota": {
+    label: "Video de Instagram + Nota (1 o 2 reels, 1 o 2 notas)",
+    slotsCount: 4,
+    gridTemplateColumns: "1fr 2fr",
+    gridTemplateAreas: `"reel nota"`,
+    slots: [
+      { variant: "instagram-nota-reel", gridArea: "reel" },
+      { variant: "instagram-nota-article", gridArea: "nota" },
+      { variant: "instagram-nota-article", gridArea: "" },
+      { variant: "instagram-nota-reel", gridArea: "" },
+    ],
+  },
 };
 
 export function slotVariantAt(
@@ -388,7 +414,7 @@ export function slotAcceptsCode(variant: SlotVariant): boolean {
 // Templates whose mediaMode predates this helper: they always defaulted to
 // playing the video. Every other region defaults to the article photo so
 // layouts saved before the per-region selector keep rendering as before.
-const VIDEO_FIRST_TEMPLATES: TemplateId[] = ["nota-principal", "video-destacado"];
+const VIDEO_FIRST_TEMPLATES: TemplateId[] = ["nota-principal", "video-destacado", "instagram-nota"];
 
 export function resolveMediaMode(region: Region): MediaMode {
   if (region.mediaMode) return region.mediaMode;
@@ -407,6 +433,7 @@ const MEDIA_SLOT_VARIANTS: SlotVariant[] = [
   "main-right",
   "secondary-photo",
   "secondary-small",
+  "instagram-nota-article",
 ];
 
 // True if the article in this slot has a video its card can actually show.
@@ -430,8 +457,48 @@ export function blockMediaMode(block: Block | null, regionMode: MediaMode | unde
   return (block?.type === "article" && block.mediaMode) || regionMode;
 }
 
+export function resolveReelSide(region: Region): ReelSide {
+  return region.reelSide ?? "left";
+}
+
+export function resolveInstagramFormat(region: Region): InstagramNotaFormat {
+  return region.instagramFormat ?? "1-1";
+}
+
+// Slot indexes the region's format uses. Slots outside it keep their content
+// (switching back brings it back) but aren't shown or required.
+export function instagramNotaSlots(region: Region): { reels: number[]; notas: number[] } {
+  const format = resolveInstagramFormat(region);
+  return {
+    reels: format === "2-1" ? [0, 3] : [0],
+    notas: format === "1-2" ? [1, 2] : [1],
+  };
+}
+
+// Slots that must be filled to publish.
+export function requiredSlotIndexes(region: Region): number[] {
+  if (region.template === "instagram-nota") {
+    const { reels, notas } = instagramNotaSlots(region);
+    return [...reels, ...notas];
+  }
+  if (TEMPLATE_SPECS[region.template].optionalSlots) return [];
+  return TEMPLATE_SPECS[region.template].slots.map((_, i) => i);
+}
+
+// slotAccepts only knows the block type; the instagram-nota reel slot also
+// needs the platform, so drops and swaps go through this one.
+export function blockFitsSlot(variant: SlotVariant, block: Block): boolean {
+  if (!slotAccepts(variant, block.type)) return false;
+  if (variant === "instagram-nota-reel") {
+    return block.type === "multimedia" && block.platform === "instagram";
+  }
+  return true;
+}
+
 export function slotAccepts(variant: SlotVariant, blockType: Block["type"]): boolean {
   if (slotAcceptsCode(variant)) return true;
+  if (variant === "instagram-nota-reel") return blockType === "multimedia";
+  if (variant === "instagram-nota-article") return blockType === "article";
   if (variant === "video-destacado-primary") {
     return blockType === "multimedia";
   }
