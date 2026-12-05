@@ -38,6 +38,7 @@ import AuthGate from "./components/auth/AuthGate";
 import PagesList from "./components/pages/PagesList";
 import { useAuthStore } from "./store/authStore";
 import { useTapPlaceStore } from "./store/tapPlaceStore";
+import AsistentePanel from "./asistente/AsistentePanel";
 
 type Mode = "edit" | "preview";
 
@@ -189,6 +190,7 @@ function Builder() {
       <DragOverlay>
         <DragOverlayContent />
       </DragOverlay>
+      <AsistentePanel />
     </DndContext>
   );
 }
