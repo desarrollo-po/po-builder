@@ -130,7 +130,11 @@ function getBeholdVideoUrl(m: BeholdMediaItem): string | undefined {
 
 function getBeholdTitle(m: BeholdMediaItem): string {
   const rawCaption = m.prunedCaption || m.caption || m.title || "Publicación de Prensa Obrera";
-  return rawCaption.split("\n")[0].trim().slice(0, 95) || "Publicación de Prensa Obrera";
+  // First line, cut at a whole word with an ellipsis (not mid-word).
+  const line = rawCaption.split("\n")[0].trim();
+  if (!line) return "Publicación de Prensa Obrera";
+  if (line.length <= 140) return line;
+  return `${line.slice(0, 140).replace(/\s+\S*$/, "").replace(/[\s,;:.-]+$/, "")}…`;
 }
 
 export async function fetchLatestInstagramReels(limit = 5): Promise<MultimediaBlock[]> {
@@ -264,4 +268,81 @@ export async function resolveInstagramPostFromUrl(
     category: "INSTAGRAM",
     thumbnailUrl,
   };
+}
+
+// Lines every Prensa Obrera video repeats (support/subscribe/social calls);
+// a description made only of these is treated as empty.
+const BOILERPLATE_LINE =
+  /banc[aá] a prensa obrera|sum[aá] tu aporte|asociate a la comunidad|suscrib|activ[aá] las notificaciones|seguinos|redes sociales|linktr\.ee|^[-–—•|\s]+$/i;
+
+// Readable summary of a YouTube description: first paragraphs, without links,
+// hashtags or "subscribe" boilerplate, cut at a sentence near maxLength.
+function summarizeYoutubeDescription(raw: string, maxLength = 420): string {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.replace(/https?:\/\/\S+/g, "").replace(/(^|\s)#\S+/g, "").trim())
+    .filter((l) => l && !BOILERPLATE_LINE.test(l));
+  let text = lines.join(" ").replace(/\s+/g, " ").trim();
+  if (text.length > maxLength) {
+    const cut = text.slice(0, maxLength);
+    const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
+    text = stop > maxLength * 0.5 ? cut.slice(0, stop + 1) : `${cut.replace(/\s+\S*$/, "")}…`;
+  }
+  return text;
+}
+
+// Title and description of a YouTube video for video-principal. Title from
+// oEmbed; description from the channel feed (latest videos) or, failing that,
+// from the watch page through the same proxy the Instagram resolver uses.
+// Each step is best effort: missing pieces come back undefined.
+export async function fetchYoutubeVideoDetails(
+  videoId: string,
+): Promise<{ title?: string; description?: string }> {
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  let title: string | undefined;
+  let description: string | undefined;
+
+  try {
+    const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`);
+    if (res.ok) title = ((await res.json()) as { title?: string }).title?.trim() || undefined;
+  } catch {
+    // sin título
+  }
+
+  try {
+    const rssUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${YOUTUBE_CHANNEL_ID}`;
+    const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
+    if (res.ok) {
+      const data = (await res.json()) as { items?: { link?: string; guid?: string; description?: string }[] };
+      const item = data.items?.find((i) => i.link?.includes(videoId) || i.guid?.includes(videoId));
+      if (item?.description) {
+        // Keep <br> line breaks (they separate the boilerplate lines) and
+        // drop the embedded player rss2json appends.
+        const html = item.description.replace(/<br\s*\/?>/gi, "\n").replace(/<iframe[\s\S]*$/i, "");
+        description = new DOMParser().parseFromString(html, "text/html").body.textContent || undefined;
+      }
+    }
+  } catch {
+    // sigue con la página del video
+  }
+
+  if (!description) {
+    try {
+      const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(watchUrl)}`);
+      if (res.ok) {
+        const html = ((await res.json()) as { contents?: string }).contents || "";
+        const full = html.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/);
+        if (full) {
+          description = JSON.parse(`"${full[1]}"`) as string;
+        } else {
+          const og = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)["']/i);
+          if (og?.[1]) description = decodeHtmlEntities(og[1]);
+        }
+      }
+    } catch {
+      // sin descripción
+    }
+  }
+
+  return { title, description: description ? summarizeYoutubeDescription(description) || undefined : undefined };
 }

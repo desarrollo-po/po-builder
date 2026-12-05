@@ -4,8 +4,9 @@ import { edmArticles } from "../../sources/edm-articles";
 import BlockRenderer from "./BlockRenderer";
 import { CardDensityProvider } from "./cards/CardDensity";
 import YoutubeCarouselSection from "./YoutubeCarouselSection";
+import { resolveStreamingProgram } from "../../lib/streamingPrograms";
 import InstagramNotaLayout, { InstagramNotaArticle } from "./InstagramNotaLayout";
-import { InstagramNotaReel } from "./cards";
+import { InstagramNotaReel, VideoPrincipal } from "./cards";
 import logoEdm from "../../assets/logo-edm.svg";
 
 interface Props {
@@ -62,6 +63,20 @@ export default function RegionRenderer({ region }: Props) {
   }
   if (region.template === "instagram-nota") {
     return <InstagramNotaRender region={region} />;
+  }
+  if (region.template === "video-principal") {
+    const video = region.blocks[0];
+    if (video?.type !== "multimedia") return null;
+    return (
+      <section data-region-template="video-principal">
+        <VideoPrincipal
+          item={video}
+          mode={resolveMediaMode(region)}
+          live={region.liveBadge}
+          program={resolveStreamingProgram(region, video.title)}
+        />
+      </section>
+    );
   }
 
   const spec = TEMPLATE_SPECS[region.template];
@@ -130,6 +145,7 @@ function VideoDestacadoRender({ region }: { region: Region }) {
   const isRightEdmArticle =
     rightBlock?.type === "article" && rightBlock.snapshot.source === "edm";
   const autoplay = region.autoplay ?? true;
+  const videoRight = region.videoSide === "right";
 
   const rightCardLayoutClass = isRightEdmArticle
     ? "[&>div]:h-full"
@@ -140,9 +156,12 @@ function VideoDestacadoRender({ region }: { region: Region }) {
   return (
     <section
       data-region-template="video-destacado"
-      className="grid grid-cols-1 items-start gap-[18px] @[736px]:grid-cols-[1.4fr_1fr]"
+      data-video-side={videoRight ? "right" : "left"}
+      className={`grid grid-cols-1 items-start gap-[18px] ${
+        videoRight ? "@[736px]:grid-cols-[1fr_1.4fr]" : "@[736px]:grid-cols-[1.4fr_1fr]"
+      }`}
     >
-      <div ref={leftRef} className="min-w-0">
+      <div ref={leftRef} className={`min-w-0 ${videoRight ? "@[736px]:order-2" : ""}`}>
         <BlockRenderer
           block={region.blocks[0] ?? null}
           variant="video-destacado-primary"
@@ -153,7 +172,7 @@ function VideoDestacadoRender({ region }: { region: Region }) {
 
       <div
         style={targetHeight ? { height: `${targetHeight + 12}px` } : undefined}
-        className={`min-w-0 p-1.5 -m-1.5 ${rightCardLayoutClass}`}
+        className={`min-w-0 p-1.5 -m-1.5 ${videoRight ? "@[736px]:order-1" : ""} ${rightCardLayoutClass}`}
       >
         <BlockRenderer
           block={rightBlock}
@@ -448,6 +467,7 @@ function CodeRegionRender({ region }: { region: Region }) {
   return (
     <section
       data-region-template="code-region"
+      data-fill-group=""
       className={`flex flex-col items-stretch ${classes.section}`}
       style={{ gap: "18px" }}
     >

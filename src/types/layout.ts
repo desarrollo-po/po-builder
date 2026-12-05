@@ -32,7 +32,8 @@ export type TemplateId =
   | "multimedia-reels"
   | "multimedia-youtube"
   | "video-destacado"
-  | "instagram-nota";
+  | "instagram-nota"
+  | "video-principal";
 
 export type SlotVariant =
   | "nota-principal"
@@ -50,11 +51,26 @@ export type SlotVariant =
   | "video-destacado-primary"
   | "video-destacado-secondary"
   | "instagram-nota-reel"
-  | "instagram-nota-article";
+  | "instagram-nota-article"
+  | "video-principal";
 
 export type ReelSide = "left" | "right";
 // instagram-nota formats: reels + notes.
 export type InstagramNotaFormat = "1-1" | "1-2" | "2-1";
+// Streaming shows whose logo and color video-principal can carry.
+export type StreamingProgramId =
+  | "hagamos-olas"
+  | "14-toneladas"
+  | "fenomeno-mundial"
+  | "historia-otra-clase"
+  | "ey-digamos-todo"
+  | "desde-el-aula"
+  | "estacion-piquetera"
+  | "zurdos"
+  | "trosko-nomics"
+  | "editoriales"
+  | "especial-fin-de-ano"
+  | "prensa-obrera";
 
 export interface SlotSpec {
   variant: SlotVariant;
@@ -84,6 +100,14 @@ export interface Region {
   // notes it shows.
   reelSide?: ReelSide;
   instagramFormat?: InstagramNotaFormat;
+  // video-principal only: show the red "EN VIVO" tag on the video, and which
+  // show's logo/color the panel carries (absent = guess it from the video
+  // title, "none" = plain panel).
+  liveBadge?: boolean;
+  program?: StreamingProgramId | "none";
+  // video-destacado only: which side the video goes on (desktop; on mobile
+  // the video always comes first). Absent = left.
+  videoSide?: ReelSide;
 }
 
 export interface ArticleBlock {
@@ -136,6 +160,11 @@ export interface MultimediaBlock {
   category?: string;
   thumbnailUrl?: string;
   accentColor?: string;
+  // YouTube video description (video-principal shows it beside the video).
+  description?: string;
+  // Bloque flexible, YouTube only: this video's own mode (autoplay, static or
+  // thumbnail). Absent = thumbnail.
+  mediaMode?: MediaMode;
 }
 
 export type Block = ArticleBlock | BannerBlock | CodeBlock | MultimediaBlock;
@@ -374,6 +403,13 @@ export const TEMPLATE_SPECS: Record<TemplateId, TemplateSpec> = {
       { variant: "video-destacado-secondary", gridArea: "companion" },
     ],
   },
+  "video-principal": {
+    label: "Video principal (YouTube en vivo o subido)",
+    slotsCount: 1,
+    gridTemplateColumns: "1fr",
+    gridTemplateAreas: `"video"`,
+    slots: [{ variant: "video-principal", gridArea: "video" }],
+  },
   // Slots: 0 reel, 1 note, 2 second note, 3 second reel. Which ones are used
   // depends on the region's instagramFormat (see instagramNotaSlots).
   "instagram-nota": {
@@ -414,7 +450,7 @@ export function slotAcceptsCode(variant: SlotVariant): boolean {
 // Templates whose mediaMode predates this helper: they always defaulted to
 // playing the video. Every other region defaults to the article photo so
 // layouts saved before the per-region selector keep rendering as before.
-const VIDEO_FIRST_TEMPLATES: TemplateId[] = ["nota-principal", "video-destacado", "instagram-nota"];
+const VIDEO_FIRST_TEMPLATES: TemplateId[] = ["nota-principal", "video-destacado", "instagram-nota", "video-principal"];
 
 export function resolveMediaMode(region: Region): MediaMode {
   if (region.mediaMode) return region.mediaMode;
@@ -434,6 +470,10 @@ const MEDIA_SLOT_VARIANTS: SlotVariant[] = [
   "secondary-photo",
   "secondary-small",
   "instagram-nota-article",
+  // Video + nota's note and the Bloque flexible's notes: photo by default,
+  // each can switch to its video with its own selector.
+  "video-destacado-secondary",
+  "code",
 ];
 
 // True if the article in this slot has a video its card can actually show.
@@ -454,7 +494,7 @@ export function regionHasArticleVideo(region: Region): boolean {
 
 // Effective mode for one block: its own override, else the region's mode.
 export function blockMediaMode(block: Block | null, regionMode: MediaMode | undefined): MediaMode | undefined {
-  return (block?.type === "article" && block.mediaMode) || regionMode;
+  return ((block?.type === "article" || block?.type === "multimedia") && block.mediaMode) || regionMode;
 }
 
 export function resolveReelSide(region: Region): ReelSide {
@@ -492,12 +532,15 @@ export function blockFitsSlot(variant: SlotVariant, block: Block): boolean {
   if (variant === "instagram-nota-reel") {
     return block.type === "multimedia" && block.platform === "instagram";
   }
+  if (variant === "video-principal") {
+    return block.type === "multimedia" && block.platform === "youtube";
+  }
   return true;
 }
 
 export function slotAccepts(variant: SlotVariant, blockType: Block["type"]): boolean {
   if (slotAcceptsCode(variant)) return true;
-  if (variant === "instagram-nota-reel") return blockType === "multimedia";
+  if (variant === "instagram-nota-reel" || variant === "video-principal") return blockType === "multimedia";
   if (variant === "instagram-nota-article") return blockType === "article";
   if (variant === "video-destacado-primary") {
     return blockType === "multimedia";

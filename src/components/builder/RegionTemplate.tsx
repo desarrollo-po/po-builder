@@ -8,7 +8,9 @@ import {
   fetchLatestYoutubeVideos,
   fetchLatestInstagramReels,
   resolveInstagramPostFromUrl,
+  fetchYoutubeVideoDetails,
 } from "../../sources/multimedia-feed";
+import { STREAMING_PROGRAMS, detectStreamingProgram, resolveStreamingProgram } from "../../lib/streamingPrograms";
 import {
   TEMPLATE_SPECS,
   TEMPLATE_MOBILE_BREAKPOINT,
@@ -31,6 +33,7 @@ import {
   type InstagramNotaFormat,
   type Region,
   type ReelSide,
+  type StreamingProgramId,
   type SlotVariant,
 } from "../../types/layout";
 import InstagramNotaLayout, { InstagramNotaArticle } from "../renderer/InstagramNotaLayout";
@@ -42,6 +45,9 @@ import {
   MainLeftArticle,
   MainRightArticle,
   InstagramNotaReel,
+  VideoPrincipal,
+  FlexibleArticleCard,
+  FlexibleMediaCard,
   MultimediaReelCard,
   NotaEDM,
   NotaEDMVertical,
@@ -233,6 +239,7 @@ function EdmHomogenizedCard({
 }
 
 export default function RegionTemplate({ region }: Props) {
+  const setRegionVideoSide = useLayoutStore((s) => s.setRegionVideoSide);
   if (region.template === "cuadricula") {
     return <CuadriculaTemplate region={region} />;
   }
@@ -257,6 +264,9 @@ export default function RegionTemplate({ region }: Props) {
   if (region.template === "instagram-nota") {
     return <InstagramNotaTemplate region={region} />;
   }
+  if (region.template === "video-principal") {
+    return <VideoPrincipalTemplate region={region} />;
+  }
 
   const spec = TEMPLATE_SPECS[region.template];
   const breakpoint = TEMPLATE_MOBILE_BREAKPOINT[region.template];
@@ -264,6 +274,7 @@ export default function RegionTemplate({ region }: Props) {
   const slotClasses = breakpoint ? SLOT_MOBILE_CLASSES[breakpoint] : DEFAULT_SLOT_MOBILE_CLASSES;
 
   const isVideoDestacado = region.template === "video-destacado";
+  const videoRight = isVideoDestacado && region.videoSide === "right";
   const showMediaControls = isVideoDestacado || regionHasArticleVideo(region);
   const mediaMode = resolveMediaMode(region);
   const autoplay = region.autoplay ?? true;
@@ -277,12 +288,26 @@ export default function RegionTemplate({ region }: Props) {
           showImageOption={!isVideoDestacado}
         />
       )}
+      {isVideoDestacado && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-md border border-surface-inset bg-white px-3 py-1.5 text-xs">
+          <OptionGroup
+            label="Video a la:"
+            value={videoRight ? "right" : "left"}
+            options={[
+              { value: "left", label: "Izquierda" },
+              { value: "right", label: "Derecha" },
+            ]}
+            onChange={(v) => setRegionVideoSide(region.id, v as ReelSide)}
+          />
+        </div>
+      )}
       <div
         className={`grid min-h-[120px] gap-2.5 ${gridClasses}`}
         style={{
-          gridTemplateColumns: spec.gridTemplateColumns,
+          // video-destacado with the video on the right: columns and areas mirrored.
+          gridTemplateColumns: videoRight ? "1fr 1.4fr" : spec.gridTemplateColumns,
           gridTemplateRows: spec.gridTemplateRows,
-          gridTemplateAreas: spec.gridTemplateAreas,
+          gridTemplateAreas: videoRight ? `"companion video-main"` : spec.gridTemplateAreas,
         }}
       >
         {spec.slots.map((slot, slotIndex) => (
@@ -295,7 +320,9 @@ export default function RegionTemplate({ region }: Props) {
             block={region.blocks[slotIndex]}
             gridAreaResetClass={slotClasses}
             autoplay={autoplay}
-            mediaMode={mediaMode}
+            // video-destacado's region mode is the main video's; its note
+            // starts on the photo and has its own selector.
+            mediaMode={slot.variant === "video-destacado-secondary" ? undefined : mediaMode}
           />
         ))}
       </div>
@@ -342,6 +369,111 @@ function InstagramReelsTemplate({ region }: { region: Region }) {
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+// The program picker lists shows alphabetically (STREAMING_PROGRAMS keeps its
+// own order, which decides title detection).
+const PROGRAMS_BY_NAME = [...STREAMING_PROGRAMS].sort((a, b) =>
+  a.name.localeCompare(b.name, "es", { sensitivity: "base", numeric: true }),
+);
+
+function VideoPrincipalTemplate({ region }: { region: Region }) {
+  const setRegionLiveBadge = useLayoutStore((s) => s.setRegionLiveBadge);
+  const setRegionProgram = useLayoutStore((s) => s.setRegionProgram);
+  const setSlotBlock = useLayoutStore((s) => s.setSlotBlock);
+  const live = region.liveBadge ?? false;
+  const video = region.blocks[0]?.type === "multimedia" ? region.blocks[0] : null;
+  const detected = detectStreamingProgram(video?.title);
+  const editVideo = (patch: Partial<MultimediaBlock>) => {
+    if (video) setSlotBlock(region.id, 0, { ...video, ...patch });
+  };
+
+  // Videos placed before descriptions were fetched have none: fetch it once.
+  // "" marks "looked, nothing usable", so it isn't fetched again.
+  const missingId = video && video.description === undefined ? video.videoId : undefined;
+  useEffect(() => {
+    if (!missingId) return;
+    let cancelled = false;
+    void fetchYoutubeVideoDetails(missingId).then(({ description }) => {
+      if (cancelled) return;
+      const current = useLayoutStore.getState().layout?.layout.find((r) => r.id === region.id)?.blocks[0];
+      if (current?.type === "multimedia" && current.videoId === missingId && current.description === undefined) {
+        setSlotBlock(region.id, 0, { ...current, description: description ?? "" });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [missingId, region.id, setSlotBlock]);
+
+  return (
+    <div>
+      <MediaModeControls region={region} label="Modo del video:" showImageOption imageLabel="Miniatura" />
+      <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-md border border-surface-inset bg-white px-3 py-1.5 text-xs">
+        <label className="flex items-center gap-1.5">
+          <span className="font-semibold text-text-secondary">Programa:</span>
+          <select
+            value={region.program ?? "auto"}
+            onChange={(e) => {
+              const v = e.target.value;
+              setRegionProgram(region.id, v === "auto" ? undefined : (v as StreamingProgramId | "none"));
+            }}
+            className="rounded border border-surface-inset bg-white px-1.5 py-1 text-[11px] font-semibold text-text-primary"
+          >
+            <option value="auto">Automático{detected ? ` (${detected.name})` : " (por el título)"}</option>
+            <option value="none">Ninguno</option>
+            {PROGRAMS_BY_NAME.map((p) => (
+              <option key={p.id} value={p.id}>
+                {/* Builder-only flourish for the year-end special. */}
+                {p.id === "especial-fin-de-ano" ? `${p.name} \u{1F389}\u{1F385}` : p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <OptionGroup
+          label="Etiqueta EN VIVO:"
+          value={live ? "on" : "off"}
+          options={[
+            { value: "off", label: "No" },
+            { value: "on", label: "Sí" },
+          ]}
+          onChange={(v) => setRegionLiveBadge(region.id, v === "on")}
+        />
+        {!video && <span className="text-text-tertiary">Pegá el link del video o del vivo (youtube.com/live/…).</span>}
+      </div>
+      <SlotCell
+        regionId={region.id}
+        slotIndex={0}
+        variant="video-principal"
+        gridArea=""
+        block={region.blocks[0] ?? null}
+        gridAreaResetClass=""
+        mediaMode={resolveMediaMode(region)}
+      />
+      {video && (
+        <div className="mt-2 flex flex-col gap-1.5 rounded-md border border-surface-inset bg-white px-3 py-2 text-xs">
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-text-secondary">Título (de YouTube, editable)</span>
+            <input
+              value={video.title}
+              onChange={(e) => editVideo({ title: e.target.value })}
+              className="rounded border border-surface-inset px-2 py-1 text-xs text-text-primary outline-none focus:border-accent-primary"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold text-text-secondary">Descripción (de YouTube, editable)</span>
+            <textarea
+              value={video.description ?? ""}
+              onChange={(e) => editVideo({ description: e.target.value })}
+              rows={3}
+              placeholder="YouTube no trae descripción (o solo el texto de 'Bancá a Prensa Obrera'): escribila acá. Si es de un programa, se muestra su lema y horario."
+              className="resize-y rounded border border-surface-inset px-2 py-1 text-xs text-text-primary outline-none focus:border-accent-primary"
+            />
+          </label>
+        </div>
+      )}
     </div>
   );
 }
@@ -513,11 +645,14 @@ function SlotMediaModeControl({
   slotIndex,
   current,
   overridden,
+  imageLabel,
 }: {
   regionId: string;
   slotIndex: number;
   current: MediaMode;
   overridden: boolean;
+  // Name of the "image" option ("Miniatura" for a YouTube video).
+  imageLabel?: string;
 }) {
   const setSlotMediaMode = useLayoutStore((s) => s.setSlotMediaMode);
 
@@ -542,7 +677,7 @@ function SlotMediaModeControl({
               : "text-text-secondary hover:bg-surface-accent"
           }`}
         >
-          {label}
+          {mode === "image" && imageLabel ? imageLabel : label}
         </button>
       ))}
     </div>
@@ -1037,7 +1172,7 @@ function CodeRegionTemplate({ region }: { region: Region }) {
         </button>
       </div>
 
-      <div className="flex min-h-[120px] items-stretch">
+      <div data-fill-group="" className="flex min-h-[120px] items-stretch">
         {Array.from({ length: columns }, (_, i) => (
           <Fragment key={i}>
             {i > 0 && (
@@ -1203,15 +1338,24 @@ function SlotCell({
     !block &&
     (variant === "video-destacado-primary" ||
       variant === "video-destacado-secondary" ||
-      variant === "multimedia-youtube");
+      variant === "multimedia-youtube" ||
+      variant === "video-principal");
 
   const canQuickAddInstagram = !block && (variant === "multimedia-reel" || variant === "instagram-nota-reel");
 
   // Per-article video mode: only offered when the region has 2+ articles with
   // a playable video; with a single one the region selector is enough.
   const region = layout?.layout.find((r) => r.id === regionId);
+  // Video + nota and the Bloque flexible offer it for any note with a video
+  // (their region selector, if any, is for something else).
+  const perNoteRegion = region?.template === "video-destacado" || region?.template === "code-region";
+  // YouTube videos in the Bloque flexible get it too (thumbnail by default).
+  const isFlexibleYoutube =
+    region?.template === "code-region" && block?.type === "multimedia" && block.platform === "youtube" && !!block.videoId;
   const showSlotMediaControls =
-    !!region && countArticleVideos(region) >= 2 && slotHasArticleVideo(region, slotIndex);
+    !!region &&
+    (isFlexibleYoutube ||
+      ((perNoteRegion || countArticleVideos(region) >= 2) && slotHasArticleVideo(region, slotIndex)));
   const slotMediaMode = blockMediaMode(block, mediaMode);
 
   return (
@@ -1241,14 +1385,15 @@ function SlotCell({
           regionId={regionId}
           slotIndex={slotIndex}
           current={slotMediaMode ?? "image"}
-          overridden={block?.type === "article" && !!block.mediaMode}
+          overridden={(block?.type === "article" || block?.type === "multimedia") && !!block.mediaMode}
+          imageLabel={isFlexibleYoutube ? "Miniatura" : undefined}
         />
       )}
       {canQuickAddYoutube && (
         <YoutubeQuickInput
           allowNoteHint={variant === "video-destacado-secondary"}
-          onAddVideo={({ videoId, url, title, publishedAt }) =>
-            setSlotBlock(regionId, slotIndex, {
+          onAddVideo={({ videoId, url, title, publishedAt }) => {
+            const video: MultimediaBlock = {
               type: "multimedia",
               platform: "youtube",
               url,
@@ -1257,14 +1402,18 @@ function SlotCell({
               publishedAt,
               category: "YOUTUBE",
               thumbnailUrl: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
-            })
-          }
+            };
+            setSlotBlock(regionId, slotIndex, video);
+          }}
         />
       )}
       {canQuickAddInstagram && (
         <InstagramQuickInput
           onAddPost={(post) => setSlotBlock(regionId, slotIndex, post)}
         />
+      )}
+      {!block && variant === "code" && (
+        <SocialLinkQuickInput onAdd={(media) => setSlotBlock(regionId, slotIndex, media)} />
       )}
       {!block && variant === "code" && (
         <div className="absolute right-1.5 top-1.5 z-[2] flex items-center gap-1">
@@ -1305,6 +1454,85 @@ function SlotCell({
         />
       )}
     </div>
+  );
+}
+
+// Bloque flexible: one field for a YouTube video or an Instagram post; the
+// link says which (same resolution as the YouTube and Instagram inputs).
+function SocialLinkQuickInput({ onAdd }: { onAdd: (media: MultimediaBlock) => void }) {
+  const [url, setUrl] = useState("");
+  const [err, setErr] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const cleanUrl = url.trim();
+    const videoId = extractYoutubeId(cleanUrl);
+    const shortcode = videoId ? null : extractInstagramShortcode(cleanUrl);
+    if (!videoId && !shortcode) {
+      setErr(true);
+      return;
+    }
+    setErr(false);
+    setLoading(true);
+    try {
+      if (videoId) {
+        let title = "Video de Prensa Obrera";
+        try {
+          const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+          const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`);
+          if (res.ok) title = ((await res.json()) as { title?: string }).title?.trim() || title;
+        } catch {
+          // título por defecto
+        }
+        onAdd({
+          type: "multimedia",
+          platform: "youtube",
+          url: cleanUrl,
+          videoId,
+          title,
+          publishedAt: new Date().toISOString(),
+          category: "YOUTUBE",
+          thumbnailUrl: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+        });
+      } else if (shortcode) {
+        onAdd(await resolveInstagramPostFromUrl(cleanUrl, shortcode));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="absolute inset-x-2 bottom-2 z-[2] flex flex-col gap-1.5 rounded-md border border-surface-inset bg-white/95 p-2 shadow-xs"
+    >
+      <span className="text-[10.5px] font-semibold text-text-secondary">
+        {err ? "Link inválido: tiene que ser de YouTube o Instagram" : "O pegá un link de YouTube o Instagram:"}
+      </span>
+      <div className="flex gap-1">
+        <input
+          type="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="youtube.com/watch?v=… o instagram.com/reel/…"
+          className={`min-w-0 flex-1 rounded border px-2 py-1 text-xs outline-none ${
+            err ? "border-red-500" : "border-surface-inset focus:border-accent-primary"
+          }`}
+        />
+        <button
+          type="submit"
+          disabled={loading}
+          className="rounded bg-[#9C0015] px-2.5 py-1 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+        >
+          {loading ? "..." : "Cargar"}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -1486,6 +1714,8 @@ function minHeightClassFor(variant: SlotVariant): string {
       return "min-h-[480px]";
     case "instagram-nota-article":
       return "min-h-[220px]";
+    case "video-principal":
+      return "min-h-[320px]";
   }
 }
 
@@ -1530,7 +1760,7 @@ function variantLabel(variant: SlotVariant): string {
     case "banner":
       return "Banner";
     case "code":
-      return "Código, nota o banner";
+      return "Nota, video, banner o código";
     case "multimedia-reel":
       return "Instagram";
     case "multimedia-youtube":
@@ -1543,14 +1773,17 @@ function variantLabel(variant: SlotVariant): string {
       return "Reel de Instagram";
     case "instagram-nota-article":
       return "Nota";
+    case "video-principal":
+      return "Video principal de YouTube";
   }
 }
 
 function emptyHintForVariant(variant: SlotVariant, isDragging: boolean): string {
   if (!isDragging) return "Slot vacío";
-  if (variant === "code") return "Soltar nota, banner o código aquí";
+  if (variant === "code") return "Soltar nota, banner, video o código aquí";
   if (variant === "video-destacado-secondary") return "Soltar nota o video aquí";
   if (variant === "instagram-nota-reel") return "Soltar reel de Instagram aquí";
+  if (variant === "video-principal") return "Soltar video de YouTube aquí";
   if (
     variant === "multimedia-reel" ||
     variant === "multimedia-youtube" ||
@@ -1588,6 +1821,7 @@ function SlotBlock({
     const r = s.layout?.layout.find((x) => x.id === regionId);
     return r?.template === "instagram-nota" && resolveInstagramFormat(r) === "1-2";
   });
+  const slotRegion = useLayoutStore((s) => s.layout?.layout.find((x) => x.id === regionId));
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `slot-article:${regionId}:${slotIndex}`,
     data: { kind: "slot-article", regionId, slotIndex },
@@ -1626,8 +1860,18 @@ function SlotBlock({
           onPreviewChange={onBannerPreviewChange}
         />
       ) : block.type === "multimedia" ? (
-        variant === "instagram-nota-reel" ? (
+        variant === "video-principal" ? (
+          <VideoPrincipal
+            item={block}
+            mode={resolvedMode}
+            live={slotRegion?.liveBadge ?? false}
+            program={slotRegion ? resolveStreamingProgram(slotRegion, block.title) : null}
+            interactive={false}
+          />
+        ) : variant === "instagram-nota-reel" ? (
           <InstagramNotaReel item={block} mode={resolvedMode} interactive={false} />
+        ) : variant === "code" ? (
+          <FlexibleMediaCard item={block} mode={mediaMode} interactive={false} />
         ) : variant === "multimedia-reel" || block.platform === "instagram" ? (
           <MultimediaReelCard item={block} />
         ) : isFeaturedYoutube && block.videoId ? (
@@ -1974,7 +2218,7 @@ function SlotArticleBody({
       if (article.snapshot.source === "edm") {
         return <EdmHomogenizedCard article={article} />;
       }
-      return <MainLeftArticle article={article} compact />;
+      return <MainLeftArticle article={article} compact mediaMode={mediaMode} />;
     }
     case "instagram-nota-article":
       return <InstagramNotaArticle article={article} large={largeTitle} mediaMode={mediaMode} />;
@@ -1983,12 +2227,9 @@ function SlotArticleBody({
     case "multimedia-youtube":
     case "video-destacado-primary":
     case "instagram-nota-reel":
+    case "video-principal":
       return null;
-    case "code": {
-      if (article.snapshot.source === "edm") {
-        return <EdmHomogenizedCard article={article} compact equalHeight />;
-      }
-      return <SecondarySmallArticle article={article} />;
-    }
+    case "code":
+      return <FlexibleArticleCard article={article} mediaMode={mediaMode} />;
   }
 }

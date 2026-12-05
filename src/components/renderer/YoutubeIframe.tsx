@@ -5,6 +5,8 @@ interface Props {
   autoplay: boolean;
   title: string;
   className?: string;
+  // Let the page follow the player's state (see youtubeEmbedSrc).
+  jsApi?: boolean;
 }
 
 // The one YouTube <iframe> every card/region uses, so all of them share the
@@ -17,6 +19,7 @@ export default function YoutubeIframe({
   autoplay,
   title,
   className = "block h-full w-full border-0",
+  jsApi = false,
 }: Props) {
   return (
     <iframe
@@ -25,7 +28,7 @@ export default function YoutubeIframe({
       allowFullScreen
       className={className}
       referrerPolicy="strict-origin-when-cross-origin"
-      src={youtubeEmbedSrc(videoId, autoplay)}
+      src={youtubeEmbedSrc(videoId, autoplay, jsApi)}
       title={title}
     />
   );
