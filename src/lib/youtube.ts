@@ -15,12 +15,15 @@ export function extractYoutubeId(text: string | null | undefined): string | null
 // Embed URL for a playback mode. Autoplay requires mute (browser policy).
 // No loop/playlist: on live streams that combination leaves the player black,
 // and from the URL alone we can't tell a live stream from a regular video.
-export function youtubeEmbedSrc(videoId: string, autoplay: boolean): string {
+// jsApi: the player reports its state to the page through postMessage
+// (video-principal uses it to know when the video is playing).
+export function youtubeEmbedSrc(videoId: string, autoplay: boolean, jsApi = false): string {
   const params = new URLSearchParams({
     autoplay: autoplay ? "1" : "0",
     playsinline: "1",
     rel: "0",
     ...(autoplay ? { mute: "1" } : {}),
+    ...(jsApi ? { enablejsapi: "1" } : {}),
   });
   if (typeof window !== "undefined") {
     params.set("origin", window.location.origin);

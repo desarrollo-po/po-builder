@@ -19,6 +19,8 @@ const TEMPLATE_ORDER: TemplateId[] = [
   "multimedia-reels",
   "multimedia-youtube",
   "video-destacado",
+  "instagram-nota",
+  "video-principal",
 ];
 
 export default function AddRegionModal() {

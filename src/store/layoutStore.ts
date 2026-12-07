@@ -7,8 +7,11 @@ import type {
   Block,
   TemplateId,
   MediaMode,
+  InstagramNotaFormat,
+  ReelSide,
+  StreamingProgramId,
 } from "../types/layout";
-import { TEMPLATE_SPECS } from "../types/layout";
+import { TEMPLATE_SPECS, requiredSlotIndexes } from "../types/layout";
 import { saveLayout, publishLayout, loadLayout } from "../lib/supabase";
 
 interface LayoutState {
@@ -56,6 +59,13 @@ interface LayoutState {
   setRegionAutoplay: (regionId: string, autoplay: boolean) => void;
   setRegionMediaMode: (regionId: string, mediaMode: MediaMode) => void;
   setSlotMediaMode: (regionId: string, slotIndex: number, mediaMode: MediaMode) => void;
+  setRegionLiveBadge: (regionId: string, liveBadge: boolean) => void;
+  setRegionProgram: (regionId: string, program: StreamingProgramId | "none" | undefined) => void;
+  setRegionVideoSide: (regionId: string, videoSide: ReelSide) => void;
+  setRegionInstagramNota: (
+    regionId: string,
+    patch: { reelSide?: ReelSide; instagramFormat?: InstagramNotaFormat },
+  ) => void;
   updateMetadata: (patch: Partial<Pick<PageLayout, "title" | "meta_description" | "og_image_url">>) => void;
 
   save: () => Promise<{ success: boolean; error?: string }>;
@@ -120,6 +130,10 @@ function createRegion(template: TemplateId): Region {
     blocks: Array.from({ length: spec.slotsCount }, () => null),
     ...(template === "video-destacado" ? { autoplay: true, mediaMode: "autoplay" as const } : {}),
     ...(template === "nota-principal" ? { autoplay: true, mediaMode: "autoplay" as const } : {}),
+    ...(template === "video-principal" ? { autoplay: true, mediaMode: "autoplay" as const, liveBadge: false } : {}),
+    ...(template === "instagram-nota"
+      ? { autoplay: true, mediaMode: "autoplay" as const, reelSide: "left" as const, instagramFormat: "1-1" as const }
+      : {}),
   };
 }
 
@@ -329,11 +343,32 @@ export const useLayoutStore = create<LayoutState>()(
             regions.map((r) => {
               if (r.id !== regionId) return r;
               const block = r.blocks[slotIndex];
-              if (block?.type !== "article") return r;
+              // Notes, and YouTube videos (Bloque flexible) carry their own mode.
+              if (block?.type !== "article" && !(block?.type === "multimedia" && block.platform === "youtube")) return r;
               const blocks = [...r.blocks];
               blocks[slotIndex] = { ...block, mediaMode };
               return { ...r, blocks };
             }),
+          ),
+
+        setRegionLiveBadge: (regionId, liveBadge) =>
+          updateRegions((regions) =>
+            regions.map((r) => (r.id === regionId ? { ...r, liveBadge } : r)),
+          ),
+
+        setRegionProgram: (regionId, program) =>
+          updateRegions((regions) =>
+            regions.map((r) => (r.id === regionId ? { ...r, program } : r)),
+          ),
+
+        setRegionVideoSide: (regionId, videoSide) =>
+          updateRegions((regions) =>
+            regions.map((r) => (r.id === regionId ? { ...r, videoSide } : r)),
+          ),
+
+        setRegionInstagramNota: (regionId, patch) =>
+          updateRegions((regions) =>
+            regions.map((r) => (r.id === regionId ? { ...r, ...patch } : r)),
           ),
 
         updateMetadata: (patch) => {
@@ -461,14 +496,11 @@ export const useLayoutStore = create<LayoutState>()(
           const state = get();
           if (!state.layout) return { success: false, error: "No layout loaded" };
 
-          const incomplete = state.layout.layout.filter((r) => {
-            const spec = TEMPLATE_SPECS[r.template];
-            return r.blocks.some(
-              (b) =>
-                (!spec.optionalSlots && b === null) ||
-                (b?.type === "banner" && (!b.imageUrl || !b.linkUrl.trim())),
-            );
-          });
+          const incomplete = state.layout.layout.filter(
+            (r) =>
+              requiredSlotIndexes(r).some((i) => !r.blocks[i]) ||
+              r.blocks.some((b) => b?.type === "banner" && (!b.imageUrl || !b.linkUrl.trim())),
+          );
           if (incomplete.length > 0) {
             const names = incomplete
               .map((r) => TEMPLATE_SPECS[r.template].label)

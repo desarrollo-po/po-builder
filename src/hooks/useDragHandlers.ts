@@ -3,6 +3,7 @@ import { useLayoutStore } from "../store/layoutStore";
 import {
   slotVariantAt,
   slotAccepts,
+  blockFitsSlot,
   type PageLayout,
   type Block,
   type ArticleBlock,
@@ -69,11 +70,14 @@ export function applySourceToSlot(
       platform: sourceData.multimediaData.platform,
       url: sourceData.multimediaData.url,
       videoId: sourceData.multimediaData.videoId,
+      videoUrl: sourceData.multimediaData.videoUrl,
+      publishedAt: sourceData.multimediaData.publishedAt,
       title: sourceData.multimediaData.title ?? "",
       category: sourceData.multimediaData.category ?? "",
       thumbnailUrl: sourceData.multimediaData.thumbnailUrl ?? "",
       accentColor: sourceData.multimediaData.accentColor ?? "#3d4451",
     };
+    if (!blockFitsSlot(variant, multimedia)) return;
     actions.setSlotBlock(target.regionId, target.slotIndex, multimedia);
   } else {
     const article: ArticleBlock = {
@@ -134,8 +138,8 @@ export default function useDragHandlers() {
       if (!fromVariant || !toVariant) return;
       const fromBlock = fromRegion.blocks[activeData.slotIndex];
       const toBlock = toRegion.blocks[overData.slotIndex];
-      if (fromBlock && !slotAccepts(toVariant, fromBlock.type)) return;
-      if (toBlock && !slotAccepts(fromVariant, toBlock.type)) return;
+      if (fromBlock && !blockFitsSlot(toVariant, fromBlock)) return;
+      if (toBlock && !blockFitsSlot(fromVariant, toBlock)) return;
 
       swapSlots(
         activeData.regionId,

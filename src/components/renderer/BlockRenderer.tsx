@@ -14,6 +14,8 @@ import {
   NotaEDMVertical,
   MultimediaReelCard,
   MultimediaYoutubeCard,
+  FlexibleArticleCard,
+  FlexibleMediaCard,
 } from "./cards";
 
 const ARTICLE_CARDS: Record<
@@ -34,6 +36,10 @@ const ARTICLE_CARDS: Record<
   "multimedia-youtube": null,
   "video-destacado-primary": null,
   "video-destacado-secondary": MainLeftArticle,
+  // Rendered by InstagramNotaLayout, which knows the region's notaStyle.
+  "instagram-nota-reel": null,
+  "instagram-nota-article": null,
+  "video-principal": null,
 };
 
 function getSnapshotImageUrl(snapshot: ArticleBlock["snapshot"]): string {
@@ -244,6 +250,9 @@ export default function BlockRenderer({
   }
 
   if (block.type === "multimedia") {
+    if (variant === "code") {
+      return <FlexibleMediaCard item={block} mode={blockMediaMode(block, mediaMode)} />;
+    }
     if (variant === "multimedia-reel") {
       return <MultimediaReelCard item={block} />;
     }
@@ -271,15 +280,15 @@ export default function BlockRenderer({
     );
   }
 
-  if (variant === "code" && block.snapshot.source === "edm") {
-    return <EdmHomogenizedCard article={block} equalHeight />;
+  if (variant === "code") {
+    return <FlexibleArticleCard article={block} mediaMode={articleMode} />;
   }
 
   if (variant === "video-destacado-secondary") {
     if (block.snapshot.source === "edm") {
       return <EdmHomogenizedCard article={block} />;
     }
-    return <MainLeftArticle article={block} compact />;
+    return <MainLeftArticle article={block} compact mediaMode={articleMode} />;
   }
 
   const ArticleCard = ARTICLE_CARDS[variant];

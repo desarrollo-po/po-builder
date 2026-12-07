@@ -10,3 +10,7 @@ export { default as NotaEDMFlexible } from "./NotaEDMFlexible";
 export { default as BannerCard } from "./BannerCard";
 export { default as CodeCard } from "./CodeCard";
 export { MultimediaReelCard, MultimediaYoutubeCard } from "./MultimediaCard";
+export { default as InstagramNotaReel } from "./InstagramNotaReel";
+export { default as VideoPrincipal } from "./VideoPrincipal";
+export { default as FlexibleArticleCard } from "./FlexibleArticleCard";
+export { default as FlexibleMediaCard } from "./FlexibleMediaCard";

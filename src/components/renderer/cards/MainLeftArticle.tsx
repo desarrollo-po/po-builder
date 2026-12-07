@@ -8,6 +8,11 @@ import ArticleAuthor from "./ArticleAuthor";
 interface Props {
   article: ArticleBlock;
   compact?: boolean;
+  // Compact layout with a bigger title (instagram-nota: the card is as tall as
+  // the reel). "large": one wide note, as big as in 3 notas principales.
+  // "column": two narrow notes side by side; bigger still, so the title and
+  // not the summary takes the card's height.
+  titleScale?: "large" | "column";
   mediaMode?: MediaMode;
 }
 
@@ -22,7 +27,7 @@ function formatEdmDate(isoDate?: string | null): string | null {
   }).format(date);
 }
 
-export default function MainLeftArticle({ article, compact = false, mediaMode }: Props) {
+export default function MainLeftArticle({ article, compact = false, titleScale, mediaMode }: Props) {
   const { snapshot } = article;
   const accent = getSectionColor(snapshot.categorySlug ?? snapshot.categoryName);
   const edition = snapshot.source === "edm" ? snapshot.categoryName : null;
@@ -34,7 +39,29 @@ export default function MainLeftArticle({ article, compact = false, mediaMode }:
   const { slotRef, textRef, clampClass } = useFitLines();
   const fillText = snapshot.excerpt || null;
   const hasBody = !!(snapshot.descripcionDestacado || fillText);
-  const titleSize = compact
+  const titleSize = compact && titleScale === "column"
+    ? titleSizeClass(
+        snapshot.title,
+        [
+          [45, "text-[25px] @[736px]:text-[38px]"],
+          [75, "text-[23px] @[736px]:text-[34px]"],
+          [105, "text-[22px] @[736px]:text-[31px]"],
+        ],
+        "text-[20px] @[736px]:text-[28px]",
+        hasBody,
+      )
+    : compact && titleScale === "large"
+    ? titleSizeClass(
+        snapshot.title,
+        [
+          [45, "text-[24px] @[736px]:text-[34px]"],
+          [75, "text-[22px] @[736px]:text-[30px]"],
+          [105, "text-[21px] @[736px]:text-[27px]"],
+        ],
+        "text-[19px] @[736px]:text-[24px]",
+        hasBody,
+      )
+    : compact
     ? titleSizeClass(
         snapshot.title,
         [
