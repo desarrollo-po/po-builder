@@ -4,6 +4,8 @@ import ArticleMedia from "./ArticleMedia";
 import { titleSizeClass } from "../../../lib/fitTitle";
 import { useFitLines } from "../../../hooks/useFitLines";
 import ArticleAuthor from "./ArticleAuthor";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
+import CardMeta from "./CardMeta";
 
 interface Props {
   article: ArticleBlock;
@@ -30,7 +32,8 @@ function formatEdmDate(isoDate?: string | null): string | null {
 export default function MainLeftArticle({ article, compact = false, titleScale, mediaMode }: Props) {
   const { snapshot } = article;
   const accent = getSectionColor(snapshot.categorySlug ?? snapshot.categoryName);
-  const edition = snapshot.source === "edm" ? snapshot.categoryName : null;
+  const isEdm = snapshot.source === "edm";
+  const edition = isEdm ? snapshot.categoryName : null;
   const formattedDate = formatEdmDate(snapshot.publishedAt);
   // Both layouts (3 notas principales / compact in video destacado): title
   // size follows its length (never clamped) and the summary fills whatever
@@ -82,11 +85,13 @@ export default function MainLeftArticle({ article, compact = false, titleScale, 
   return (
     <article
       className={
-        compact
+        !isEdm
+          ? `bg-white flex h-full flex-col justify-between ${cardClass()}`
+          : compact
           ? "bg-white flex h-full flex-col justify-between rounded-sm ring-1 ring-black/5 shadow-[0_4px_18px_rgba(0,0,0,0.12)] overflow-hidden"
           : "bg-white flex h-full flex-col justify-between shadow-[0_0_15px_0_rgba(0,0,0,0.10)] overflow-hidden"
       }
-      style={{ borderTop: `3px solid ${accent}` }}
+      style={accentBorder(accent, isEdm)}
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <ArticleMedia
@@ -101,7 +106,15 @@ export default function MainLeftArticle({ article, compact = false, titleScale, 
           imgClassName="h-full w-full object-cover object-center"
         />
         <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden p-3.5">
-          {(edition || formattedDate || snapshot.volanta) && (
+          {!isEdm && (
+            <CardMeta
+              className="mb-1"
+              color={accent}
+              date={snapshot.publishedAt}
+              label={snapshot.volanta || snapshot.categoryName}
+            />
+          )}
+          {isEdm && (edition || formattedDate || snapshot.volanta) && (
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               {edition && (
                 <span className="rounded-full bg-[#e23b1a]/20 px-2 py-0.5 text-[11px] font-medium text-[#c93012]">
@@ -126,8 +139,8 @@ export default function MainLeftArticle({ article, compact = false, titleScale, 
           <h2
             className={
               compact
-                ? `font-agrandir font-['Agrandir',sans-serif] m-0 ${titleSize} font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)] shrink-0`
-                : `font-agrandir font-['Agrandir',sans-serif] m-0 ${titleSize} @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-extrabold leading-[1.2] text-[var(--text-primary)]`
+                ? `${isEdm ? "edm-titulo-inter" : "font-agrandir font-['Agrandir',sans-serif]"} m-0 ${titleSize} font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)] shrink-0 ${titleHover(isEdm)}`
+                : `${isEdm ? "edm-titulo-inter" : "font-agrandir font-['Agrandir',sans-serif]"} m-0 ${titleSize} @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-extrabold leading-[1.2] text-[var(--text-primary)] ${titleHover(isEdm)}`
             }
           >
             {snapshot.title}
@@ -156,7 +169,11 @@ export default function MainLeftArticle({ article, compact = false, titleScale, 
         </div>
       </div>
 
-      <ArticleAuthor author={snapshot.author} className="bg-white px-3.5 py-2" />
+      <ArticleAuthor
+        author={snapshot.author}
+        className={isEdm ? "bg-white px-3.5 py-2" : "px-3.5 pb-3 pt-1"}
+        edm={isEdm}
+      />
     </article>
   );
 }

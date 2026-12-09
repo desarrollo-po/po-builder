@@ -3,6 +3,8 @@ import ArticleMedia from "./ArticleMedia";
 import { titleSizeClass } from "../../../lib/fitTitle";
 import { useFitLines } from "../../../hooks/useFitLines";
 import type { ArticleBlock, MediaMode } from "../../../types/layout";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
+import CardMeta from "./CardMeta";
 
 interface Props {
   article: ArticleBlock;
@@ -12,6 +14,7 @@ interface Props {
 export default function SecondaryPhotoArticle({ article, mediaMode }: Props) {
   const { snapshot } = article;
   const accent = getSectionColor(snapshot.categorySlug ?? snapshot.categoryName);
+  const isEdm = snapshot.source === "edm";
   // Title size follows its length; the summary fills the card's free space.
   const { slotRef, textRef, clampClass } = useFitLines();
   const fillText = snapshot.excerpt || null;
@@ -23,8 +26,8 @@ export default function SecondaryPhotoArticle({ article, mediaMode }: Props) {
   );
   return (
     <article
-      className="flex relative h-full bg-white flex-col shadow-[0_0_15px_0_rgba(0,0,0,0.10)]"
-      style={{ borderTop: `3px solid ${accent}` }}
+      className={`flex relative h-full bg-white flex-col ${cardClass(isEdm)}`}
+      style={accentBorder(accent, isEdm)}
     >
       {snapshot.volanta && (
         <div className="absolute left-2 top-2 z-10 bg-neutral-700 py-1 px-2 text-white text-sm uppercase">
@@ -38,7 +41,8 @@ export default function SecondaryPhotoArticle({ article, mediaMode }: Props) {
         boxClassName="w-full h-[420px] @max-[512px]:flex-[1_1_55%] overflow-hidden"
       />
       <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-[15px]">
-        <h2 className={`font-agrandir font-['Agrandir',sans-serif] ${titleSize} @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-bold leading-tight`}>
+        {!isEdm && <CardMeta className="mb-0.5" color={accent} date={snapshot.publishedAt} label={snapshot.categoryName} />}
+        <h2 className={`${isEdm ? "edm-titulo-inter" : "font-agrandir font-['Agrandir',sans-serif]"} ${titleSize} @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-bold leading-tight ${titleHover(isEdm)}`}>
           {snapshot.title}
         </h2>
         {snapshot.descripcionDestacado && (

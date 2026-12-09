@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { MediaMode, MultimediaBlock } from "../../../types/layout";
 import { useFreshInstagramBlock } from "../../../hooks/useFreshInstagramBlock";
 import { MultimediaReelCard } from "./MultimediaCard";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
+import CardMeta from "./CardMeta";
 
 function instagramEmbedUrl(url: string): string | null {
   const match = url.match(/instagram\.com\/(?:[^/]+\/)?(reel|reels|p|tv)\/([a-zA-Z0-9_-]+)/);
@@ -59,7 +61,10 @@ export default function InstagramNotaReel({ item: savedItem, mode, interactive =
   const showVideo = mode !== "image" && hasVideo;
 
   return (
-    <div className="flex w-full flex-col text-left text-neutral-900">
+    <div
+      className={`flex h-full w-full flex-col bg-white text-left text-neutral-900 ${cardClass()}`}
+      style={accentBorder("#d62976")}
+    >
       <div
         className={`relative aspect-[9/16] w-full overflow-hidden bg-neutral-900 ${
           interactive ? "" : "pointer-events-none"
@@ -111,18 +116,22 @@ export default function InstagramNotaReel({ item: savedItem, mode, interactive =
         )}
       </div>
 
-      <span className="mt-2 text-[10px] font-bold uppercase tracking-widest text-neutral-500">
-        {item.category && item.category !== "REEL" ? item.category : "INSTAGRAM"}
-      </span>
-      <a
-        href={item.url || "https://www.instagram.com/prensaobrera/"}
-        target="_blank"
-        rel="noopener noreferrer"
-        onPointerDown={(e) => e.stopPropagation()}
-        className="mt-1 line-clamp-2 text-sm font-bold leading-snug hover:underline"
-      >
-        {item.title}
-      </a>
+      <div className="flex flex-col gap-1.5 px-3 pb-3 pt-2.5">
+        <CardMeta
+          color="#d62976"
+          date={item.publishedAt}
+          label={item.category && item.category !== "REEL" ? item.category : "Instagram"}
+        />
+        <a
+          href={item.url || "https://www.instagram.com/prensaobrera/"}
+          target="_blank"
+          rel="noopener noreferrer"
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`line-clamp-2 font-agrandir text-sm font-semibold leading-snug ${titleHover()}`}
+        >
+          {item.title}
+        </a>
+      </div>
     </div>
   );
 }

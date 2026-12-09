@@ -4,6 +4,8 @@ import ArticleMedia from "./ArticleMedia";
 import { titleSizeClass } from "../../../lib/fitTitle";
 import { useFitLines } from "../../../hooks/useFitLines";
 import ArticleAuthor from "./ArticleAuthor";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
+import CardMeta from "./CardMeta";
 
 interface Props {
   article: ArticleBlock;
@@ -25,8 +27,8 @@ export default function MainRightArticle({ article, mediaMode }: Props) {
 
   return (
     <article
-      className="flex h-full bg-white flex-col shadow-[0_0_15px_0_rgba(0,0,0,0.10)]"
-      style={{ borderTop: `3px solid ${accent}` }}
+      className={`flex h-full bg-white flex-col ${cardClass()}`}
+      style={accentBorder(accent)}
     >
       <ArticleMedia
         snapshot={snapshot}
@@ -35,15 +37,13 @@ export default function MainRightArticle({ article, mediaMode }: Props) {
         boxClassName="h-[150px] @max-[512px]:h-auto @max-[512px]:w-full @max-[512px]:flex-[1_1] w-full flex-shrink-0 overflow-hidden bg-[var(--surface-secondary)]"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1 px-[10px] py-[15px]">
-        {snapshot.volanta && (
-          <span
-            className="text-[10px] font-bold uppercase tracking-[0.5px]"
-            style={{ color: accent }}
-          >
-            {snapshot.volanta}
-          </span>
-        )}
-        <h2 className={`font-agrandir font-['Agrandir',sans-serif] m-0 ${titleSize} @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-bold leading-[1.25] text-[var(--text-primary)]`}>
+        <CardMeta
+          className="mb-0.5"
+          color={accent}
+          date={snapshot.publishedAt}
+          label={snapshot.volanta || snapshot.categoryName}
+        />
+        <h2 className={`font-agrandir font-['Agrandir',sans-serif] m-0 ${titleSize} @max-[512px]:text-[18px] @max-[512px]:font-extrabold @max-[512px]:leading-tight @max-[512px]:tracking-tight font-bold leading-[1.25] text-[var(--text-primary)] ${titleHover()}`}>
           {snapshot.title}
         </h2>
         {snapshot.descripcionDestacado && (

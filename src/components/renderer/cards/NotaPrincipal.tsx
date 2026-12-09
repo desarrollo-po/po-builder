@@ -3,6 +3,9 @@ import type { ArticleBlock, MediaMode } from "../../../types/layout";
 import { pickImage } from "../../../lib/wpImage";
 import YoutubeIframe from "../YoutubeIframe";
 import { titleSizeClass } from "../../../lib/fitTitle";
+import { getSectionColor } from "../../../lib/sectionColors";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
+import CardMeta from "./CardMeta";
 
 interface Props {
 	article: ArticleBlock;
@@ -12,6 +15,7 @@ interface Props {
 
 const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 	const { snapshot } = article;
+	const accent = getSectionColor(snapshot.categorySlug ?? snapshot.categoryName);
 	const resolvedMode: MediaMode =
 		mediaMode ?? (autoplay === false ? "static" : "autoplay");
 	const isAutoplay = resolvedMode === "autoplay";
@@ -94,7 +98,8 @@ const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 
 	return (
 		<article
-			className="@container flex flex-row @max-md:flex-col w-full h-auto @[768px]:aspect-[3.35/1] bg-neutral-100 overflow-hidden group gap-6 @max-md:gap-0"
+			className={`@container flex flex-row @max-md:flex-col w-full h-auto @[768px]:aspect-[3.35/1] bg-white gap-6 @max-md:gap-0 ${cardClass()}`}
+			style={accentBorder(accent)}
 		>
 			{/* Media izquierda (53%) */}
 			<div className="relative w-[53%] @max-md:w-full shrink-0 overflow-hidden bg-black">
@@ -120,13 +125,14 @@ const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 			>
 				<div className="flex flex-col gap-2 min-h-0 overflow-hidden">
 					<div ref={headerRef} className="flex flex-col gap-2 shrink-0">
-						{snapshot.volanta && (
-							<span className="text-[13px] @max-md:text-[11px] font-bold uppercase tracking-wider text-[#9C0015] leading-tight">
-								{snapshot.volanta}
-							</span>
-						)}
+						<CardMeta
+							className="text-[12px] @max-md:text-[11px]"
+							color={accent}
+							date={snapshot.publishedAt}
+							label={snapshot.volanta || snapshot.categoryName}
+						/>
 
-						<h2 className={`font-agrandir font-['Agrandir',sans-serif] ${titleSize} @max-md:text-[22px] font-extrabold leading-[1.08] text-neutral-900 tracking-tight`}>
+						<h2 className={`font-agrandir font-['Agrandir',sans-serif] ${titleSize} @max-md:text-[22px] font-extrabold leading-[1.08] text-neutral-900 tracking-tight ${titleHover()}`}>
 							{snapshot.title}
 						</h2>
 
@@ -155,7 +161,7 @@ const NotaPrincipal = ({ article, autoplay = true, mediaMode }: Props) => {
 				{snapshot.author && (
 					<div
 						ref={footerRef}
-						className="pt-2 mt-1.5 shrink-0 border-t border-neutral-200/80 flex items-center text-[13px] @max-md:text-[12px] font-semibold text-neutral-600"
+						className="pt-2 mt-1.5 shrink-0 flex items-center text-[13px] @max-md:text-xs italic text-neutral-500"
 					>
 						<span>{snapshot.author}</span>
 					</div>

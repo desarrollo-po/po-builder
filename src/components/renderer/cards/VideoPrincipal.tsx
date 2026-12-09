@@ -796,7 +796,14 @@ export default function VideoPrincipal({
     // element can't query its own size, so without it they followed whatever
     // container sat outside (the builder slot) and the card came out half-built.
     <div ref={articleRef} className="@container w-full">
-      <article className="relative flex w-full flex-col overflow-hidden @[768px]:aspect-[3.35/1] @[768px]:flex-row">
+      {/* Mismo marco que el resto de las tarjetas de la home (cardSkin): esquinas
+          redondeadas y borde fino. El fondo crema y el título bordó al pasar el
+          cursor solo aplican al panel liso; los programas tienen su propio fondo. */}
+      <article
+        className={`relative flex w-full flex-col overflow-hidden rounded-lg border border-solid border-neutral-200 @[768px]:aspect-[3.35/1] @[768px]:flex-row ${
+          program ? "" : "group bg-white transition-colors duration-200 hover:border-neutral-300 hover:bg-fondo-nota-1/60"
+        }`}
+      >
         {program?.decoration === "christmas" && <ChristmasLights />}
         <div
           ref={videoBoxRef}
@@ -840,11 +847,7 @@ export default function VideoPrincipal({
           className={`flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-hidden px-4 py-4 @[768px]:px-6 @[768px]:py-5 ${
             program?.decoration === "christmas" ? "pt-10 @[768px]:pt-10" : ""
           } ${
-            onDark
-              ? "text-white"
-              : program
-                ? "text-neutral-900"
-                : "bg-neutral-100 text-neutral-900"
+            onDark ? "text-white" : "text-neutral-900"
           }`}
         >
           {(program || live) && (
@@ -884,7 +887,9 @@ export default function VideoPrincipal({
             {title && (
               <h2
                 ref={titleRef}
-                className={`font-agrandir font-['Agrandir',sans-serif] m-0 shrink-0 ${titleSize} font-extrabold leading-[1.08] tracking-tight`}
+                className={`font-agrandir font-['Agrandir',sans-serif] m-0 shrink-0 ${titleSize} font-extrabold leading-[1.08] tracking-tight ${
+                  program ? "" : "transition-colors duration-200 group-hover:text-bordoprensa"
+                }`}
               >
                 {title}
               </h2>
