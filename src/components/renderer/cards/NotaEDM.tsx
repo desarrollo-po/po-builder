@@ -45,12 +45,12 @@ export default function NotaEDM({ article }: Props) {
           )}
         </div>
 
-        <h3 className="m-0 line-clamp-2 text-[15.5px] font-bold leading-snug text-white">
+        <h3 className="edm-titulo-inter m-0 line-clamp-2 text-[15.5px] leading-snug text-white">
           {snapshot.title}
         </h3>
 
         {author && (
-          <span className="truncate text-[13px] font-medium text-neutral-300">
+          <span className="edm-autor-cascadia truncate text-[12px] text-neutral-300">
             {author}
           </span>
         )}

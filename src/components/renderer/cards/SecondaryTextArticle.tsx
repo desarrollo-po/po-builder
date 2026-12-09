@@ -1,6 +1,8 @@
 import type { ArticleBlock } from "../../../types/layout";
 import { getSectionColor } from "../../../lib/sectionColors";
 import ArticleAuthor from "./ArticleAuthor";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
+import CardMeta from "./CardMeta";
 
 interface Props {
   article: ArticleBlock;
@@ -12,17 +14,11 @@ export default function SecondaryTextArticle({ article }: Props) {
 
   return (
     <article
-      className="bg-white flex h-full flex-col gap-2 px-[14px] pb-[12px] pt-[14px] shadow-[0_0_15px_0_rgba(0,0,0,0.10)]"
-      style={{ borderTop: `3px solid ${accent}` }}
+      className={`bg-white flex h-full flex-col gap-2 px-[14px] pb-[12px] pt-[14px] ${cardClass()}`}
+      style={accentBorder(accent)}
     >
-      {snapshot.volanta && (
-        <span
-          className="text-[10.5px] font-extrabold uppercase tracking-[0.7px]"
-        >
-          {snapshot.volanta}
-        </span>
-      )}
-      <h2 className="font-agrandir font-['Agrandir',sans-serif] m-0 text-[18px] @max-md:text-[18px] @max-md:font-extrabold @max-md:leading-tight @max-md:tracking-tight font-semibold leading-tight text-[var(--text-primary)]">
+      <CardMeta color={accent} date={snapshot.publishedAt} label={snapshot.volanta || snapshot.categoryName} />
+      <h2 className={`font-agrandir font-['Agrandir',sans-serif] m-0 text-[18px] @max-md:text-[18px] @max-md:font-extrabold @max-md:leading-tight @max-md:tracking-tight font-semibold leading-tight text-[var(--text-primary)] ${titleHover()}`}>
         {snapshot.title}
       </h2>
       {snapshot.descripcionDestacado && (

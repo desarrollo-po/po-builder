@@ -49,12 +49,12 @@ export default function NotaEDMVertical({ article }: Props) {
           </div>
         )}
 
-        <h2 className="m-0 text-[16px] font-bold leading-snug text-white">
+        <h2 className="edm-titulo-inter m-0 text-[16px] leading-snug text-white">
           {snapshot.title}
         </h2>
 
         {author && (
-          <span className="mt-auto pt-1 text-[13px] font-medium text-white/75">
+          <span className="edm-autor-cascadia mt-auto pt-1 text-[12.5px] text-white/75">
             {author}
           </span>
         )}

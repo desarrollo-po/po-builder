@@ -3,6 +3,8 @@ import ArticleMedia from "./ArticleMedia";
 import ArticleAuthor from "./ArticleAuthor";
 import { useCardDensity } from "./CardDensity";
 import type { ArticleBlock, MediaMode } from "../../../types/layout";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
+import CardMeta from "./CardMeta";
 
 interface Props {
   article: ArticleBlock;
@@ -23,7 +25,8 @@ function formatEdmDate(isoDate?: string | null): string | null {
 export default function SecondarySmallArticle({ article, mediaMode }: Props) {
   const { snapshot } = article;
   const accent = getSectionColor(snapshot.categorySlug ?? snapshot.categoryName);
-  const edition = snapshot.source === "edm" ? snapshot.categoryName : null;
+  const isEdm = snapshot.source === "edm";
+  const edition = isEdm ? snapshot.categoryName : null;
   const formattedDate = formatEdmDate(snapshot.publishedAt);
   // Compact (Más notas EDM): smaller excerpt/chips and tighter spacing.
   // Title and author keep their size.
@@ -31,8 +34,8 @@ export default function SecondarySmallArticle({ article, mediaMode }: Props) {
 
   return (
     <article
-      className="bg-white flex h-full flex-col shadow-[0_0_15px_0_rgba(0,0,0,0.10)]"
-      style={{ borderTop: `3px solid ${accent}` }}
+      className={`bg-white flex h-full flex-col ${cardClass(isEdm)}`}
+      style={accentBorder(accent, isEdm)}
     >
       <ArticleMedia
         snapshot={snapshot}
@@ -43,7 +46,10 @@ export default function SecondarySmallArticle({ article, mediaMode }: Props) {
       {/* flex-1 + author mt-auto: the author sits at the bottom of every card
           in the row, so equal-height cards don't leave a gap under it. */}
       <div className={`flex flex-1 flex-col ${compact ? "gap-1.5 p-3" : "gap-[10px] p-[15px]"}`}>
-        {(edition || formattedDate) && (
+        {!isEdm && (
+          <CardMeta color={accent} date={snapshot.publishedAt} label={snapshot.volanta || snapshot.categoryName} />
+        )}
+        {isEdm && (edition || formattedDate) && (
           <div className={`flex flex-wrap items-center gap-1.5 font-medium ${compact ? "text-[10px]" : "text-[11px]"}`}>
             {edition && (
               <span className="rounded-full bg-[#e23b1a]/20 px-2 py-0.5 text-[#c93012]">
@@ -55,7 +61,7 @@ export default function SecondarySmallArticle({ article, mediaMode }: Props) {
             )}
           </div>
         )}
-        <h2 className="font-agrandir font-['Agrandir',sans-serif] text-[18px] font-extrabold leading-tight text-neutral-900 tracking-tight">
+        <h2 className={`${isEdm ? "edm-titulo-inter" : "font-agrandir font-['Agrandir',sans-serif]"} text-[18px] font-extrabold leading-tight text-neutral-900 tracking-tight ${titleHover(isEdm)}`}>
           {snapshot.title}
         </h2>
         {(snapshot.descripcionDestacado || snapshot.excerpt) && (
@@ -63,7 +69,7 @@ export default function SecondarySmallArticle({ article, mediaMode }: Props) {
             {snapshot.descripcionDestacado || snapshot.excerpt}
           </p>
         )}
-        <ArticleAuthor author={snapshot.author} />
+        <ArticleAuthor author={snapshot.author} edm={isEdm} />
       </div>
     </article>
   );

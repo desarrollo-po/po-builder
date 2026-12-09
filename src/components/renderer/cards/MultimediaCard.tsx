@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { MultimediaBlock } from "../../../types/layout";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
+import CardMeta from "./CardMeta";
 
 function extractInstagramInfo(url: string): { kind: "reel" | "p"; shortcode: string } | null {
   const match = url.match(/instagram\.com\/(?:[^/]+\/)?(reel|reels|p|tv)\/([a-zA-Z0-9_-]+)/);
@@ -32,7 +34,8 @@ export function MultimediaReelCard({ item }: { item: MultimediaBlock }) {
             );
         }}
         onPointerDown={(e) => e.stopPropagation()}
-        className="group flex w-full cursor-pointer flex-col text-left text-neutral-900"
+        className={`flex h-full w-full cursor-pointer flex-col bg-white text-left text-neutral-900 ${cardClass()}`}
+        style={accentBorder("#d62976")}
       >
         <div className="relative aspect-[9/16] w-full overflow-hidden bg-neutral-900">
           {showImage ? (
@@ -62,12 +65,16 @@ export function MultimediaReelCard({ item }: { item: MultimediaBlock }) {
           </div>
         </div>
 
-        <span className="mt-2 text-[10px] font-bold uppercase tracking-widest text-neutral-500">
-          {item.category && item.category !== "REEL" ? item.category : "INSTAGRAM"}
-        </span>
-        <h3 className="mt-1 line-clamp-2 text-sm font-bold leading-snug group-hover:underline">
-          {item.title}
-        </h3>
+        <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3 pt-2.5">
+          <CardMeta
+            color="#d62976"
+            date={item.publishedAt}
+            label={item.category && item.category !== "REEL" ? item.category : "Instagram"}
+          />
+          <h3 className={`m-0 line-clamp-2 font-agrandir text-sm font-semibold leading-snug ${titleHover()}`}>
+            {item.title}
+          </h3>
+        </div>
       </button>
 
       {openModal &&
@@ -171,29 +178,10 @@ export function MultimediaYoutubeCard({ item }: { item: MultimediaBlock }) {
           if (item.videoId) setOpenModal(true);
           else window.open(item.url || "https://www.youtube.com/@PrensaObreraCom/videos", "_blank");
         }}
-        style={{ backgroundColor: item.accentColor || "#3d4451" }}
-        className="group relative flex h-48 w-full overflow-hidden rounded-md text-left text-white transition hover:opacity-95"
+        style={accentBorder(item.accentColor || "#ff0000")}
+        className={`relative flex h-full w-full cursor-pointer flex-col bg-white text-left text-neutral-900 ${cardClass()}`}
       >
-        <div className="flex w-[52%] flex-col justify-between p-3.5">
-          <div>
-            {item.category && (
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-white/80">
-                {item.category}
-              </span>
-            )}
-            <h3 className="line-clamp-4 text-sm font-bold leading-tight">
-              {item.title}
-            </h3>
-          </div>
-
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white transition-transform group-hover:scale-110">
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 translate-x-0.5 fill-current">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-          </span>
-        </div>
-
-        <div className="h-full w-[48%] overflow-hidden bg-black/30">
+        <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-black">
           {item.thumbnailUrl && (
             <img
               src={item.thumbnailUrl}
@@ -202,6 +190,21 @@ export function MultimediaYoutubeCard({ item }: { item: MultimediaBlock }) {
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           )}
+          <span className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/30 transition-transform group-hover:scale-110">
+            <svg viewBox="0 0 24 24" className="h-5 w-5 translate-x-0.5 fill-current">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </span>
+        </div>
+        <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3 pt-2.5">
+          <CardMeta
+            color={item.accentColor || "#cc0000"}
+            date={item.publishedAt}
+            label={item.category || "YouTube"}
+          />
+          <h3 className={`m-0 line-clamp-3 font-agrandir text-[15px] font-semibold leading-snug ${titleHover()}`}>
+            {item.title}
+          </h3>
         </div>
       </button>
 

@@ -3,6 +3,7 @@ import type { MediaMode, MultimediaBlock } from "../../../types/layout";
 import { useFreshInstagramBlock } from "../../../hooks/useFreshInstagramBlock";
 import YoutubeIframe from "../YoutubeIframe";
 import { formatDate, titleFontSize, useFillTitle } from "./flexibleCardShared";
+import { accentBorder, cardClass, titleHover } from "./cardSkin";
 
 interface Props {
   item: MultimediaBlock;
@@ -92,8 +93,8 @@ function InstagramFlexibleCard({ item, interactive }: { item: MultimediaBlock; i
   if (useEmbed) {
     return (
       <article
-        className="@container flex h-full w-full flex-col overflow-hidden bg-white shadow-[0_0_15px_0_rgba(0,0,0,0.10)]"
-        style={{ borderTop: `3px solid ${accent}` }}
+        className={`@container flex h-full w-full flex-col bg-white ${cardClass()}`}
+        style={accentBorder(accent)}
       >
         <div className={`relative aspect-[4/5] w-full flex-1 bg-white ${interactive ? "" : "pointer-events-none"}`}>
           <iframe
@@ -112,8 +113,8 @@ function InstagramFlexibleCard({ item, interactive }: { item: MultimediaBlock; i
 
   return (
     <article
-      className="@container relative flex h-full w-full flex-col overflow-hidden bg-black text-white shadow-[0_0_15px_0_rgba(0,0,0,0.10)]"
-      style={{ borderTop: `3px solid ${accent}` }}
+      className="@container relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-solid border-neutral-200 bg-black text-white"
+      style={accentBorder(accent)}
     >
       <div className={`relative aspect-[4/5] w-full flex-1 @[480px]:aspect-[16/10] ${interactive ? "" : "pointer-events-none"}`}>
         {playing && item.videoUrl ? (
@@ -232,8 +233,8 @@ function YoutubeFlexibleCard({ item, mode, interactive }: { item: MultimediaBloc
     <article
       ref={cardRef}
       data-fill-card=""
-      className="@container flex h-full w-full flex-col overflow-hidden bg-white text-neutral-900 shadow-[0_0_15px_0_rgba(0,0,0,0.10)]"
-      style={{ borderTop: `3px solid ${platform.accent}` }}
+      className={`@container flex h-full w-full flex-col bg-white text-neutral-900 ${cardClass()}`}
+      style={accentBorder(platform.accent)}
     >
       <div
         className={`relative aspect-[16/8] w-full shrink-0 overflow-hidden bg-black @[480px]:aspect-[2.6/1] ${
@@ -292,7 +293,7 @@ function YoutubeFlexibleCard({ item, mode, interactive }: { item: MultimediaBloc
 
         <h2
           data-fill-title=""
-          className={`m-0 shrink-0 font-agrandir font-['Agrandir',sans-serif] font-extrabold leading-[1.12] tracking-tight ${
+          className={`m-0 shrink-0 font-agrandir font-['Agrandir',sans-serif] font-extrabold leading-[1.12] tracking-tight ${titleHover()} ${
             isYoutube ? "" : "line-clamp-4"
           }`}
           style={{ fontSize: `calc(var(--title-scale, 1) * ${titleFontSize(title)})` }}
@@ -300,8 +301,8 @@ function YoutubeFlexibleCard({ item, mode, interactive }: { item: MultimediaBloc
           {title}
         </h2>
 
-        <div className="mt-auto flex shrink-0 items-center justify-between gap-3 border-t border-neutral-200/80 pt-2 text-[12.5px]">
-          <span className="truncate font-semibold text-neutral-600">Prensa Obrera</span>
+        <div className="mt-auto flex shrink-0 items-center justify-between gap-3 pt-2 text-xs">
+          <span className="truncate italic text-neutral-500">Prensa Obrera</span>
           <a
             href={href}
             target="_blank"

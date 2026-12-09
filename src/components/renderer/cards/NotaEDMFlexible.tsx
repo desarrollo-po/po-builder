@@ -48,7 +48,7 @@ export default function NotaEDMFlexible({ article }: Props) {
             )}
           </div>
         )}
-        <h2 className="m-0 text-[18px] font-extrabold leading-tight text-white tracking-tight">
+        <h2 className="edm-titulo-inter m-0 text-[18px] leading-tight text-white tracking-tight">
           {snapshot.title}
         </h2>
         {(snapshot.descripcionDestacado || snapshot.excerpt) && (
@@ -57,7 +57,7 @@ export default function NotaEDMFlexible({ article }: Props) {
           </p>
         )}
         {snapshot.volanta && (
-          <span className="mt-auto text-[14px] font-medium text-white/80">
+          <span className="edm-autor-cascadia mt-auto text-[12.5px] text-white/80">
             {snapshot.volanta}
           </span>
         )}
